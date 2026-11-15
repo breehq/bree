@@ -18,7 +18,7 @@ For **both** Claude Code and Codex, on the local dev cluster (`bin/dev up`):
 - Time to first token and total turn time, for a trivial turn and a tool-using turn
 - Snapshot size and suspend time
 
-Results go in `docs/results/`, with the cluster's specs and the versions used.
+Results go in `docs/spikes/`, with the cluster's specs and the versions used.
 
 ## What it settles
 
