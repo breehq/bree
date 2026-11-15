@@ -6,6 +6,7 @@
 #   bin/dev kubectl  kubectl against the dev cluster
 #   bin/dev ate      kubectl ate against the dev cluster
 #   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
+#   bin/dev secret   paste a dev secret without echoing it (e.g. secret claude-oauth-token)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 set -a; source "$ROOT/dev/substrate.env"; set +a
@@ -75,6 +76,17 @@ egress_no_cross_sni_resumption() {
   k -n ate-system rollout status deployment/atenet-egress >/dev/null
 }
 
+put_secret() {
+  local name="${1:?usage: bin/dev secret <name>}" value dir="$DEV/secrets"
+  [[ "$name" =~ ^[a-z0-9-]+$ ]] || die "secret name must be lowercase letters, digits and dashes"
+  install -d -m 0770 "$dir"
+  read -rsp "Paste $name (input hidden), then Enter: " value; echo
+  [ -n "$value" ] || die "empty; nothing stored"
+  (umask 007; printf '%s' "$value" > "$dir/$name")
+  chgrp eldar-ws "$dir" "$dir/$name" 2>/dev/null || true
+  say "stored $dir/$name (${#value} chars)"
+}
+
 down() {
   source_tree
   (cd "$SRC" && hack/delete-kind-cluster.sh)
@@ -89,11 +101,12 @@ status() {
 case "${1:-}" in
   up) up ;;
   dns) ipv4_only_dns ;;
+  secret) shift; put_secret "$@" ;;
   egress-fix) egress_no_cross_sni_resumption ;;
   down) down ;;
   status) source_tree; status ;;
   kubectl) shift; k "$@" ;;
   ate) shift; kubectl ate --context "$CONTEXT" "$@" ;;
   setup) shift; source_tree; (cd "$SRC" && go run ./cmd/ate-setup "$@") ;;
-  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
