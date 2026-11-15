@@ -37,20 +37,24 @@ in [decisions/](decisions/).
 ## System overview
 
 ```
- Slack ─┐                                         ┌──────── Agent Substrate (k8s) ────────┐
- GitHub ┼─▶ Ingress ─▶ Core (Phoenix) ◀── ws ─────┼── Runner ─ACP─▶ Harness (Claude Code │
- Linear ┘              │  identity, intent,       │   (per session)        or Codex)     │
-                       │  routing, sessions,      │                 │                    │
- API ──────────────────┤  policy, approvals,      │                 │ MCP / HTTPS        │
- MCP ──────────────────┤  audit                   └─────────────────┼────────────────────┘
- Web (LiveView) ───────┘  │                                         ▼
-                          ├────────────── Tool gateway (MCP) ◀──────┤
-                          │                                         ▼
-                          └────────────── Egress gateway ◀── all other network traffic
-                                              │  (default deny, credential injection)
-                                              ▼
-                                  GitHub, model APIs, package registries, ...
+ Slack ─┐                                    ┌──────────── Agent Substrate (k8s) ─────────────┐
+ GitHub ┼─▶ Ingress ─▶ Core (Phoenix) ──HTTP/WS─┼─▶ router ─▶ Actor: Runner ─ACP─▶ Harness       │
+ Linear ┘              │ identity, intent,      │   (wakes a      (one per        (Claude Code   │
+                       │ routing, sessions,     │    suspended    session)         or Codex)     │
+ API ──────────────────┤ policy, approvals,     │    actor)                          │           │
+ MCP ──────────────────┤ audit                  │                                    │ all TCP   │
+ Web (LiveView) ───────┘  │  ▲   ▲              │                                    ▼           │
+                          │  │   └── MCP ───────┼── tool calls ── Substrate egress gateway       │
+                          │  │                  │                 (default deny, TLS intercept)  │
+                          │  └── FetchSecret ───┼── bree-egress ◀─┘ credential provider          │
+                          │                     └────────────────────────│───────────────────────┘
+                          └── ateapi (gRPC): create / resume / suspend   ▼
+                                                     GitHub, model APIs, package registries, ...
 ```
+
+The core reaches each session **inbound**, through Substrate's router. A
+session's only way out is Substrate's egress gateway. That covers the MCP
+calls back to the core's tool gateway, and everything else.
 
 ## Components
 
@@ -92,21 +96,45 @@ component that holds credentials.
 
 ### Agent Substrate (Kubernetes)
 
-Agent sessions run on [Agent Substrate](https://opensource.googleblog.com/2026/11/sandboxing-untrusted-ai-agents-at-scale.html).
-It multiplexes many sessions over a pool of warm worker pods, isolated with
-gVisor. Idle sessions are checkpointed to storage with their full memory and
-file-system state, and they resume onto any free worker.
+Agent sessions run on [Agent Substrate](https://github.com/agent-substrate/substrate)
+(pinned to v1.0.0). It multiplexes many sandboxes, called *actors*, over a
+pool of warm worker pods. Actors are isolated with gVisor by default, or in
+microVMs where KVM is available. A suspended actor is checkpointed to object
+storage and resumes onto any free worker.
 
-What this means for the design:
+**Mapping:** one Bree session is one **actor**. Its image and resource class
+come from an **ActorTemplate**, which `bree-substrate` defines. An
+**atespace** is Substrate's tenancy and policy boundary, and the plan is one
+per organization. Whether that holds at large numbers of organizations is an
+open question. The core is the only client of Substrate's control plane: its
+session orchestrator calls `ateapi` over gRPC to create, resume, suspend and
+delete actors.
 
-- **Sessions are cheap to keep.** By default, one session per conversation
-  persists for the conversation's lifetime. A session is suspended between
-  turns and resumed when the next message arrives, with the prompt cache and
-  working state intact.
-- **A resumed session may land on a different worker and loses its network
-  connections.** The runner treats reconnecting to the core as a normal part
-  of every resume. No design may assume that a session stays on one node or
-  keeps a socket open.
+What the platform gives us, and what it means for the design:
+
+- **Suspension is explicit.** Nothing suspends on idle. The turn coordinator
+  suspends a session when its turn ends, or after a short grace period so
+  that quick follow-ups find it warm.
+- **A request resumes a suspended actor.** Traffic sent through Substrate's
+  router wakes a suspended actor and is delivered once it is running. So the
+  core doesn't need to resume a session before sending it a turn.
+- **Resume fidelity.** By default a snapshot includes memory: the process
+  tree, RAM and the file system. A resume can land on a different worker. A
+  memory restore needs a worker with a compatible runtime and CPU, otherwise
+  it falls back to a file-system-only cold boot. Sessions must survive that:
+  the harness's conversation state has to be on disk, not only in memory.
+  Google gives the resume time as under 500ms. We measure it ourselves (see
+  the first goal).
+- **Snapshots can be lost.** An asynchronous suspend uploads in the
+  background, so if a node dies before the upload finishes, that state is
+  gone. The core keeps the transcript of record, which means a lost snapshot
+  costs warm state, not the conversation.
+- **Workers are privileged** (root, `SYS_ADMIN`, `NET_ADMIN`) and need trusted
+  nodes. Isolation comes from the sandbox (gVisor or a microVM) inside the
+  worker. Substrate nodes run nothing else.
+- **Networking.** All TCP leaving an actor is redirected to the egress
+  gateway. Other protocols are dropped, and DNS only resolves names that the
+  policy allows. Outbound WebSocket and raw TCP are blocked.
 - **No application environment by default.** A session starts with a shell, a
   file system and the harness. The agent asks for an application environment
   (databases, services, a running app) only when the work needs one, and that
@@ -114,18 +142,24 @@ What this means for the design:
 
 ### Runner (`bree-runner`)
 
-A small process inside each session. It:
+A small server inside each actor, and the actor's entry point. It:
 
-- connects outbound to the core over a WebSocket, authenticated with a token
-  scoped to the session (the sandbox accepts no inbound connections);
-- starts the chosen harness through its ACP adapter and relays turns, streamed
-  output, cancellations and permission requests between the core and the
-  harness;
-- configures the harness's MCP connection to the tool gateway and points its
-  network traffic at the egress gateway.
+- **listens** for the core's HTTP and WebSocket requests, which arrive
+  through Substrate's router. The runner never dials the core: the egress
+  gateway blocks outbound WebSocket, and inbound traffic is what wakes a
+  suspended actor. The router only admits callers it has been told to trust,
+  and the runner also checks a session token that the core presents;
+- starts the chosen harness through its ACP adapter and relays turns,
+  streamed output, cancellations and permission requests between the core
+  and the harness;
+- configures the harness: its MCP connection to the core's tool gateway, a
+  placeholder model credential, and trust for the egress gateway's CA;
+- answers Substrate's wake probe, and after every resume re-checks the
+  harness process (restarting it from on-disk state after a cold boot);
+- declares the version of the core–runner protocol it speaks, so the core
+  can refuse versions outside its supported range.
 
-Language: to be decided, after the latency spike. The ACP adapters for both
-harnesses shape that choice.
+Language: to be decided by the first goal's prototype.
 
 ### Harnesses
 
@@ -135,27 +169,41 @@ Harness hooks can add guidance, but enforcement belongs to the gateways.
 
 ### Gateways: how Bree touches the world
 
-The sandbox has two ways out, and both are controlled by the core:
+Every byte leaving a session goes through **Substrate's egress gateway**
+(Envoy or agentgateway), configured by a per-actor `EgressPolicy`. The policy
+denies everything by default. Hosts are allowed by name. For HTTPS hosts
+that need credentials, the gateway terminates TLS (the actor trusts the
+gateway's CA) and **replaces a placeholder header** with the real credential.
 
-1. **The tool gateway (MCP).** This is the preferred path because it is
-   structured, which allows fine-grained policy. When a capability can be a
-   tool, it should be one.
-2. **The egress gateway.** All other network traffic from the sandbox,
-   including `git` over HTTPS, package registries and model APIs, goes through
-   a proxy. The proxy denies everything by default, allows specific hosts per
-   policy, and injects credentials for the turn's principal into requests to
-   allowed hosts. The sandbox trusts the proxy's CA, so it can see the request
-   and attach auth. The agent never sees a token.
+Destinations:
 
-Model API traffic follows the same path. The harness is configured with a
-placeholder credential, and the egress gateway injects the real one: the
-organization's API key, or the subscription token of the member who asked.
-This means that switching to another member's model account between turns
-doesn't require restarting the session.
+1. **The core's tool gateway (MCP).** This is the preferred path because it
+   is structured, which allows fine-grained policy. When a capability can be
+   a tool, it should be one. The gateway authenticates the caller with an
+   **actor JWT**, a token that Substrate mints for the specific actor and the
+   egress gateway injects. So the core knows which session is calling, and
+   the sandbox holds no secret.
+2. **Everything else:** `git` over HTTPS, package registries, model APIs.
+   These go to hosts allowed by policy, with credentials injected.
 
-Implementation of the egress gateway: undecided. We'd rather adopt an existing
-proxy, with policy and credential decisions delegated to the core, than build
-one.
+**`bree-egress` is Substrate's credential provider.** When a rule needs a
+credential, Substrate's gateway calls a credential provider over mTLS
+(`CredentialProvider.FetchSecret`), passing the identity of the actor it
+verified. `bree-egress` serves the `ate-secret://bree.bot/...` URIs. It maps
+the actor to its session and the session's current turn principal, asks the
+core for that principal's credential for the target, and fails closed on any
+doubt. The credential URI in a policy names a *role* (for example
+`ate-secret://bree.bot/github/turn-principal`), not a stored secret. That is
+how the identity in use follows the turn without changing the policy.
+
+The **core writes each actor's `EgressPolicy`** from the organization's policy
+and the session's intent. Allowlists live in the core, and Substrate enforces
+them.
+
+Model API traffic follows the same path. The harness holds a placeholder,
+and the real credential is the organization's API key or the subscription
+token of the member who asked. As a result, switching to another member's
+model account between turns doesn't require restarting the session.
 
 ## Identity and multiplayer
 
@@ -293,7 +341,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `benjaminwood/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
 | `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
 | `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
-| `benjaminwood/bree-egress` | `egress/` | Egress gateway |
+| `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor and the current turn to a principal, then to a credential |
 
 Planned, created when their first code lands:
 
@@ -323,8 +371,11 @@ can resume on runner images older than the core.
 - **Latency.** How long does a warm-resumed Claude Code or Codex session take
   to deliver its first token and its answer on a trivial chat turn? This
   decides how much more we invest in the harness-only path.
-- **Egress gateway technology**, and whether both harnesses work when the
-  credential is injected through a proxy.
+- **Harnesses behind the egress gateway.** Do Claude Code and Codex work with
+  a placeholder credential and an intercepting CA? Do they need outbound
+  WebSocket, which the gateway blocks?
+- **Atespace per organization.** Does that hold at large numbers of
+  organizations, or do we need another way to group them?
 - **Runner language.**
 - **Source of truth for configuration**: git or the core.
 - **Information-flow labels**: what each surface exposes, and the approval

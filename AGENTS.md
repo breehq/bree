@@ -24,7 +24,18 @@ into a gitignored directory here:
 - `docs/`: vision, architecture and decisions, for the whole system
 - `config/repos.yml`: the manifest of project repos
 - `bin/`: `bootstrap` (clone what's missing), `sync` (fast-forward clean
-  default branches), `doctor` (check tools, auth and repos)
+  default branches), `doctor` (check tools, auth and repos), `dev` (the
+  local cluster)
+- `dev/`: the local dev cluster definition. `.dev/` holds its gitignored state
+
+### Dev cluster
+
+`bin/dev up` creates a kind cluster (`kind-bree-dev`) running Agent Substrate,
+at the version pinned in `dev/substrate.env`. It is safe to re-run.
+`bin/dev status`, `bin/dev kubectl …` and `bin/dev ate …` target that cluster,
+and `bin/dev down` deletes it. Substrate's source for the pinned version is
+in `.dev/substrate-<version>/`: read its `docs/` before guessing how
+something works.
 
 ### Working across repos
 
