@@ -22,7 +22,43 @@ The workload fills memory and disk by exact amounts, then suspends synchronously
 
 The first request after resume took about 0.06 s in every case.
 
-## Findings
+## gVisor (same matrix, same cluster)
+
+**Raw data:** `bench/out/ballast-gvisor-0039a152-6144m.jsonl`, 40 runs, all verified intact. gVisor isn't affected by the nested-virtualization penalty.
+
+| Workload | Snapshot | Suspend | Resume, local | Resume, remote | Until fully warm |
+|---|---|---|---|---|---|
+| Idle | **1 MB** | 0.5 s | 0.12 s | 0.15 s | — |
+| 512 MB memory | 0.5 GB | 2.7 s | 0.16 s | 1.4 s | 0.4 s |
+| 1 GB memory | 1.0 GB | 4.6 s | 0.23 s | 2.4 s | 0.9 s |
+| 2 GB memory | 2.1 GB | 9–10 s | 0.23 s | 4.2 s | 1.9–2.3 s |
+| 2 GB memory, compressible | 2.1 GB | 3.2 s | 0.31 s | 2.5 s | 2.0 s |
+| 4 GB memory | 4.1 GB | 21 s | **0.23 s** | 7.8 s | 4.1–4.7 s |
+| 1 GB of files (rootfs) | 1.0 GB | 4.8 s | 0.08 s | 2.5 s | 2.0–2.3 s |
+| 4 GB of files (rootfs) | 4.1 GB | 22 s | 0.23 s | 7.9 s | 11 s |
+| 1 GB of files (durable dir) | 1.0 GB | 5.4 s | 0.17 s | 2.4 s | 1.7–2.3 s |
+| 4 GB of files (durable dir) | 4.1 GB | 22 s | 0.25 s | 8.4 s | 9–10 s |
+
+### gVisor findings
+
+- **Local resume is flat, at 0.1–0.3 s from idle to 4 GB.** Restore is lazy: the sandbox runs immediately, and pages load in the background or on first touch.
+- **Warm-up costs about 1 s per GB of memory** (about 2.5 s per GB for files). That's roughly 10× better than nested microVM.
+- **Files aren't double-counted.** Snapshot size tracks the data (1 GB of files gives a 1 GB snapshot), unlike microVM's page cache plus disk.
+- **An idle sandbox snapshots to about 1 MB,** so the agent's own footprint is tiny.
+- **A remote resume still scales with size,** at about 0.55 GB/s: the whole snapshot downloads before restore starts. Keeping sandboxes on their node (which node-local volumes need anyway) makes most resumes local.
+- **Suspend runs at about 0.2 GB/s regardless of class.** An async suspend keeps it off the user's path.
+
+## Comparison and conclusion
+
+| 4 GB of memory | gVisor | microVM (nested) |
+|---|---|---|
+| Resume, local | **0.23 s** | 3.0 s |
+| Resume, remote | 7.8 s | 11.2 s |
+| Until fully warm | **~4.5 s** | ~43 s |
+
+On gVisor, sandbox size barely affects time-to-first-response when the snapshot is node-local. Size costs suspend time, node disk, and remote moves. That favors **gVisor as the default class**, and one sandbox per session, with sandboxes kept on their node.
+
+## microVM findings
 
 - **Snapshot size drives everything.** Suspend runs at roughly 0.2–0.25 GB/s. Local resume costs about 0.4 s plus 0.6–1.6 s per GB. Remote resume adds the download, about 0.25 GB/s with single-threaded zstd decode.
 - **Files count twice.** A file written in the guest sits in the guest's page cache *and* on disk, so 4 GB of files makes an 8.4 GB snapshot. Dropping the guest's page cache before suspend should roughly halve file-heavy snapshots. Not yet tested.
