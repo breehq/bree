@@ -290,11 +290,23 @@ See [decision 0004](decisions/0004-home-repo.md).
 | Repo | Local path | What |
 |---|---|---|
 | `benjaminwood/bree` | `.` | Home: docs, decisions, the manifest, cross-repo tooling |
-| `benjaminwood/bree-core` | `core/` | Elixir/Phoenix core |
-| `benjaminwood/bree-runner` | `runner/` | In-sandbox runner |
+| `benjaminwood/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
+| `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
+| `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
+| `benjaminwood/bree-egress` | `egress/` | Egress gateway |
+
+Planned, created when their first code lands:
+
+| Repo | What |
+|---|---|
+| `bree-infra` | Cloud foundations: accounts, clusters, Postgres, KMS, object storage, DNS, environments. Has tighter access than the rest |
+| `bree-evals` | Scenario suites, session replays and the harness conformance suite |
+| `bree-cli` | Agent-first CLI for registration, setup and configuration, plus SDKs generated from the OpenAPI spec |
+| `bree-skills` | First-party skills and playbooks shipped to organizations |
+| `bree-site` | bree.bot website and public docs |
 
 `config/repos.yml` is the manifest, and `bin/bootstrap` clones what it lists.
-Infrastructure gets its own repo when it has code.
+See [decision 0005](decisions/0005-repository-boundaries.md) for where the boundaries are and why.
 
 The protocol between the core and the runner crosses a repository boundary, so
 it is **explicitly versioned**. The runner announces its protocol version when

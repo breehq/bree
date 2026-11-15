@@ -17,3 +17,13 @@ repos:
     repo: benjaminwood/bree-runner
     path: runner
     description: In-sandbox runner that drives Claude Code and Codex over ACP
+
+  - name: substrate
+    repo: benjaminwood/bree-substrate
+    path: substrate
+    description: Agent Substrate on Kubernetes, worker pools, sandbox network policy, sandbox images
+
+  - name: egress
+    repo: benjaminwood/bree-egress
+    path: egress
+    description: Egress gateway (default deny, per-host allowlists, credential injection)

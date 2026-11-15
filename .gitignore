@@ -1,6 +1,8 @@
 # Project repos cloned by bin/bootstrap (keep in step with config/repos.yml; bin/doctor checks)
 /core/
 /runner/
+/substrate/
+/egress/
 
 .env
 .env.local
