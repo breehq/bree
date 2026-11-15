@@ -216,9 +216,15 @@ and the session's intent. Allowlists live in the core, and Substrate enforces
 them.
 
 Model API traffic follows the same path. The harness holds a placeholder,
-and the real credential is the organization's API key or the subscription
-token of the member who asked. As a result, switching to another member's
-model account between turns doesn't require restarting the session.
+and the egress gateway injects the organization's API key, so the key never
+enters the sandbox.
+
+**Members' own subscriptions can't be used this way.** Anthropic's terms
+forbid third parties from storing or relaying claude.ai credentials, and
+OpenAI's ChatGPT-login sharing is a preview limited to open-source and
+locally hosted apps. See [reference/harnesses.md](reference/harnesses.md).
+Model access is through API keys the customer owns, unless we reach an
+agreement with a vendor.
 
 ## Identity and multiplayer
 
@@ -379,16 +385,12 @@ can resume on runner images older than the core.
 
 ## Open questions
 
-- **Subscription tokens.** Do Anthropic's and OpenAI's terms allow a commercial
-  multi-tenant product to use members' Claude and ChatGPT subscription
-  credentials? This needs confirming early, with the vendors directly if
-  necessary.
+- **Model access and business model.** Members' subscriptions are out (see
+  above). Do customers bring their own API keys (including through Bedrock or
+  Vertex), or do we pursue a reseller agreement with Anthropic and OpenAI?
 - **Latency.** How long does a warm-resumed Claude Code or Codex session take
   to deliver its first token and its answer on a trivial chat turn? This
   decides how much more we invest in the harness-only path.
-- **Harnesses behind the egress gateway.** Do Claude Code and Codex work with
-  a placeholder credential and an intercepting CA? Do they need outbound
-  WebSocket, which the gateway blocks?
 - **Atespace per organization.** Does that hold at large numbers of
   organizations, or do we need another way to group them?
 - **Runner language.**
