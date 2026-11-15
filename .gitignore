@@ -1,0 +1,11 @@
+# Project repos cloned by bin/bootstrap (keep in step with config/repos.yml; bin/doctor checks)
+/core/
+/runner/
+
+.env
+.env.local
+.DS_Store
+*.swp
+.vscode/
+.idea/
+erl_crash.dump

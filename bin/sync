@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Fast-forwards each cloned repo that is clean and on its default branch. Leaves everything else alone and says so.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+while IFS=$'\t' read -r name repo path ref optional; do
+  [ -z "$name" ] && continue
+  dir="$ROOT/$path"
+  if [ ! -d "$dir/.git" ]; then
+    warn "$path: not cloned (run bin/bootstrap)"
+    continue
+  fi
+  git -C "$dir" fetch --quiet --prune
+  branch="$(git -C "$dir" rev-parse --abbrev-ref HEAD)"
+  main="$(default_branch "$dir")"
+  before="$(git -C "$dir" rev-parse --short HEAD)"
+  if is_dirty "$dir"; then
+    warn "$path: dirty, left alone ($branch@$before)"
+  elif [ "$branch" != "$main" ]; then
+    warn "$path: on $branch, left alone"
+  elif git -C "$dir" merge --ff-only --quiet "origin/$main" 2>/dev/null; then
+    after="$(git -C "$dir" rev-parse --short HEAD)"
+    if [ "$before" = "$after" ]; then say "$path: current ($after)"; else say "$path: $before → $after"; fi
+  else
+    warn "$path: $main has diverged from origin/$main, left alone"
+  fi
+done < <(manifest_rows)

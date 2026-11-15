@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Clones every manifest repo that isn't present. Safe to re-run. Exits non-zero if a required repo is missing.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+include_optional=false
+[ "${1:-}" = "--all" ] && include_optional=true
+
+command -v git >/dev/null || die "git not found"
+if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+  clone() { gh repo clone "$1" "$2" -- --quiet; }
+else
+  warn "gh not authenticated; cloning over plain git (private repos need a credential helper)"
+  clone() { git clone --quiet "https://github.com/$1.git" "$2"; }
+fi
+
+missing=0
+summary=()
+while IFS=$'\t' read -r name repo path ref optional; do
+  [ -z "$name" ] && continue
+  [ "$ref" = "-" ] && ref=""
+  if [ "$optional" = "true" ] && [ "$include_optional" = false ]; then
+    summary+=("$name	skipped (optional)	$path")
+    continue
+  fi
+
+  target="$ROOT/$path"
+  git -C "$ROOT" check-ignore -q "$path/" || die "$path/ is not gitignored in the home repo; add it to .gitignore"
+
+  if [ ! -d "$target/.git" ]; then
+    say "clone $repo → $path"
+    if ! clone "$repo" "$target"; then
+      warn "clone failed: $repo"
+      summary+=("$name	MISSING	$path")
+      missing=$((missing + 1))
+      continue
+    fi
+    [ -n "$ref" ] && git -C "$target" checkout --quiet "$ref"
+  fi
+
+  sha="$(git -C "$target" rev-parse --short HEAD 2>/dev/null || echo '?')"
+  branch="$(git -C "$target" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+  dirty=""; is_dirty "$target" && dirty=" (dirty)"
+  summary+=("$name	$branch@$sha$dirty	$path")
+done < <(manifest_rows)
+
+echo
+printf '%-12s %-36s %s\n' repo status path
+for line in "${summary[@]}"; do
+  IFS=$'\t' read -r n s p <<<"$line"
+  printf '%-12s %-36s %s\n' "$n" "$s" "$p"
+done
+
+[ "$missing" -eq 0 ] || die "$missing repo(s) missing"

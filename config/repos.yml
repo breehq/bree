@@ -1,0 +1,19 @@
+# Repositories that make up Bree. bin/bootstrap clones each into <path>/ at the root of this repo.
+#
+# Fields:
+#   name         short identifier
+#   repo         GitHub owner/name
+#   path         local directory, relative to this repo's root (must be gitignored)
+#   description  one line
+#   ref          optional: branch, tag or sha to check out after cloning
+#   optional     optional: true skips the repo unless --all is passed
+repos:
+  - name: core
+    repo: benjaminwood/bree-core
+    path: core
+    description: Elixir/Phoenix control plane (ingress, identity, intent, sessions, policy, gateways, API, MCP, web)
+
+  - name: runner
+    repo: benjaminwood/bree-runner
+    path: runner
+    description: In-sandbox runner that drives Claude Code and Codex over ACP

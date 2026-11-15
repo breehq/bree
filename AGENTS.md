@@ -1,0 +1,87 @@
+# AGENTS.md
+
+Instructions for coding agents (and humans) working in this repository.
+
+## What this is
+
+Bree is a multiplayer AI agent that a company owns and its team builds
+together. She lives in Slack, GitHub and Linear. Read these before changing
+anything substantial:
+
+- [docs/vision.md](docs/vision.md): the problem, the customer and the values
+- [docs/architecture.md](docs/architecture.md): the system and its rules
+- [docs/decisions/](docs/decisions/): accepted decisions (ADRs)
+
+## Layout: a home repo
+
+This repo is the **home repo**. Each project is its own repository, cloned
+into a gitignored directory here:
+
+- `core/` → `benjaminwood/bree-core`: Elixir/Phoenix control plane: ingress,
+  identity, intent, sessions, policy, gateways, API, MCP and the web UI
+- `runner/` → `benjaminwood/bree-runner`: the process inside each agent session
+  that drives Claude Code or Codex over ACP
+- `docs/`: vision, architecture and decisions, for the whole system
+- `config/repos.yml`: the manifest of project repos
+- `bin/`: `bootstrap` (clone what's missing), `sync` (fast-forward clean
+  default branches), `doctor` (check tools, auth and repos)
+
+### Working across repos
+
+1. **Know which repo you're in.** `cd` into the project before running `git`.
+   Commits and PRs go to that project's origin, never to the home repo.
+2. **The manifest is the list.** To add or remove a project, edit
+   `config/repos.yml` and `.gitignore` together, and never hardcode project
+   paths in scripts. `bin/doctor` checks that every path is ignored.
+3. **Cross-repo changes ship as linked PRs**, one per repo, each linking the
+   others. A protocol change between the core and the runner must keep a
+   compatible version range (see the architecture doc).
+4. **"Update all the things"** means: for each manifest repo, in parallel,
+   fast-forward it if it's clean and on its default branch. Otherwise leave it
+   alone and report the branch or the dirty state. Never stash, reset or
+   rebase without asking. `bin/sync` does exactly this.
+
+## Rules
+
+Don't break these. If one seems wrong, propose a new ADR and don't work around
+the rule.
+
+1. **No agent in the core.** No LLM calls or agent loops in `bree-core`. Agent
+   work runs on the substrate, behind ACP.
+2. **No credentials in the sandbox.** Nothing that runs in a session may
+   receive a token, key or secret. Effects go through the tool gateway (MCP)
+   or the egress gateway, which inject credentials themselves.
+3. **Rules in code.** Never use a prompt or a harness hook to enforce a rule.
+   Enforce it in the core, the gateways or the sandbox configuration.
+4. **Fail closed, fail loudly.** Unknown means deny. Never swallow an error
+   to keep going. Surface it to the humans involved.
+5. **Organization scope.** Every tenant-owned table has `org_id`. Never query
+   across organizations in domain code. IDs are UUIDv7.
+6. **Agent-first.** Every new capability is a domain function exposed through
+   the HTTP API and the platform MCP. The web UI calls the same function.
+   Never ship a UI-only feature.
+7. **Harness parity.** Anything that works with Claude Code works with Codex.
+   Harness-specific code lives in `bree-runner`, never in `bree-core`.
+8. **Audit everything that acts.** Every tool call, egress decision, approval
+   and configuration change writes an audit event attributed to a principal.
+
+## Scaling posture
+
+Build for today's scale, without closing off tomorrow's. Before adding
+infrastructure, check the stage table in
+[docs/architecture.md](docs/architecture.md#scaling). Don't add stage 2 or 3
+machinery without a measured reason, and don't make a change that would make
+stage 3 (cells) harder.
+
+## Code style
+
+- Comments are rare, short and declarative. Add one only for a constraint or a
+  non-obvious *why*. No history, no ticket references, no debugging stories:
+  those belong in commit messages and PR descriptions.
+- Keep docs current. When a change alters the architecture, update
+  `docs/architecture.md` or add an ADR in the same PR.
+
+## Prior art
+
+Lessons from earlier systems are welcome. Their code, prompts, names and
+internal details are not. Describe any lesson generically.

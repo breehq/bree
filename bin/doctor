@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Checks tools, auth and every manifest repo. Exits non-zero on any failure.
+set -uo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+ok=0; bad=0
+pass() { printf '  \033[1;32m✔\033[0m %s\n' "$*"; ok=$((ok + 1)); }
+fail() { printf '  \033[1;31m✘\033[0m %s\n' "$*"; bad=$((bad + 1)); }
+section() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+
+section "Tools"
+for c in git gh yq; do
+  if command -v "$c" >/dev/null; then pass "$c"; else fail "$c missing"; fi
+done
+if gh auth status >/dev/null 2>&1; then pass "gh authenticated"; else fail "gh not authenticated"; fi
+
+section "Repos"
+while IFS=$'\t' read -r name repo path ref optional; do
+  [ -z "$name" ] && continue
+  dir="$ROOT/$path"
+  if ! git -C "$ROOT" check-ignore -q "$path/"; then
+    fail "$path/ not gitignored in the home repo"
+  fi
+  if [ ! -d "$dir/.git" ]; then
+    if [ "$optional" = "true" ]; then pass "$name not cloned (optional)"; else fail "$name missing (run bin/bootstrap)"; fi
+    continue
+  fi
+  origin="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
+  case "$origin" in
+    *"$repo"|*"$repo.git") pass "$name → $repo" ;;
+    *) fail "$name origin is '$origin', expected $repo" ;;
+  esac
+done < <(manifest_rows)
+
+echo
+printf 'Passed: %d   Failed: %d\n' "$ok" "$bad"
+[ "$bad" -eq 0 ]
