@@ -11,3 +11,6 @@
 .vscode/
 .idea/
 erl_crash.dump
+
+# Local dev cluster state (bin/dev)
+/.dev/

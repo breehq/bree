@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Adapts Substrate's kind scripts to rootless Docker on NixOS.
+set -euo pipefail
+real="$(PATH="${PATH#*dev/shim:}" command -v docker)"
+
+# Rootless Docker can't chmod a device; it's a no-op when the host already grants rw to all.
+if [ "${1:-}" = exec ] && [ "${*: -3}" = "chmod 666 /dev/kvm" ] && [ "$(stat -c %a /dev/kvm 2>/dev/null)" = 666 ]; then
+  exit 0
+fi
+
+# kind always mounts /lib/modules; NixOS keeps kernel modules elsewhere.
+modules=/run/booted-system/kernel-modules/lib/modules
+if [ -e /lib/modules ] || [ ! -d "$modules" ]; then exec "$real" "$@"; fi
+args=()
+for a in "$@"; do
+  [ "$a" = "/lib/modules:/lib/modules:ro" ] && a="$modules:/lib/modules:ro"
+  args+=("$a")
+done
+exec "$real" "${args[@]}"

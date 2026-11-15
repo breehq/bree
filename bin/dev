@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Local dev cluster: kind running Agent Substrate, pinned in dev/substrate.env.
+#   bin/dev up       create the cluster and install Substrate (skips what exists)
+#   bin/dev down     delete the cluster and its registry
+#   bin/dev status   show cluster and Substrate health
+#   bin/dev kubectl  kubectl against the dev cluster
+#   bin/dev ate      kubectl ate against the dev cluster
+#   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+set -a; source "$ROOT/dev/substrate.env"; set +a
+
+DEV="$ROOT/.dev"
+SRC="$DEV/substrate-$SUBSTRATE_VERSION"
+export GOBIN="$DEV/bin" PATH="$ROOT/dev/shim:$DEV/bin:$PATH"
+export ATE_INSTALL_KIND=true KIND_CLUSTER_NAME KIND_REGISTRY_PORT
+CONTEXT="kind-$KIND_CLUSTER_NAME"
+k() { kubectl --context "$CONTEXT" "$@"; }
+
+need() { for c in "$@"; do command -v "$c" >/dev/null || die "$c not found"; done; }
+
+source_tree() {
+  [ -d "$SRC/.git" ] && return
+  say "fetch Substrate $SUBSTRATE_VERSION"
+  mkdir -p "$DEV"
+  git clone --quiet --depth 1 --branch "$SUBSTRATE_VERSION" "$SUBSTRATE_REPO" "$SRC"
+}
+
+cluster_exists() { (cd "$SRC" && hack/kind.sh get clusters 2>/dev/null) | grep -qx "$KIND_CLUSTER_NAME"; }
+
+up() {
+  need git go docker kubectl
+  source_tree
+  if cluster_exists; then
+    say "cluster $KIND_CLUSTER_NAME exists"
+  else
+    say "create kind cluster $KIND_CLUSTER_NAME"
+    (cd "$SRC" && hack/create-kind-cluster.sh)
+  fi
+  kubectl config use-context "$CONTEXT" >/dev/null
+  say "install Substrate into ate-system"
+  (cd "$SRC" && go run ./cmd/ate-setup deploy ate-system \
+    --credential-provider="$CREDENTIAL_PROVIDER" \
+    --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client)
+  say "install kubectl-ate into $GOBIN"
+  (cd "$SRC" && go install ./cmd/kubectl-ate)
+  status
+}
+
+down() {
+  source_tree
+  (cd "$SRC" && hack/delete-kind-cluster.sh)
+}
+
+status() {
+  cluster_exists || die "cluster $KIND_CLUSTER_NAME not found (run bin/dev up)"
+  k get nodes
+  k -n ate-system get pods
+}
+
+case "${1:-}" in
+  up) up ;;
+  down) down ;;
+  status) source_tree; status ;;
+  kubectl) shift; k "$@" ;;
+  ate) shift; kubectl ate --context "$CONTEXT" "$@" ;;
+  setup) shift; source_tree; (cd "$SRC" && go run ./cmd/ate-setup "$@") ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
