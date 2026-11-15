@@ -174,7 +174,7 @@ any disconnect. No state lives only in a connection. The runner listens on
 port 80 and serves a wakeup probe, which is also its only signal that it was
 woken.
 
-Language: to be decided by the first goal's prototype.
+Language: TypeScript on Node 22 for now; see [decision 0007](decisions/0007-runner-in-typescript.md).
 
 ### Harnesses
 
