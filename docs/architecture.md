@@ -97,7 +97,8 @@ component that holds credentials.
 ### Agent Substrate (Kubernetes)
 
 Agent sessions run on [Agent Substrate](https://github.com/agent-substrate/substrate)
-(pinned to v1.0.0). It multiplexes many sandboxes, called *actors*, over a
+(pinned to v1.0.0). Details on how we integrate, checked against its source, are in
+[reference/substrate.md](reference/substrate.md). It multiplexes many sandboxes, called *actors*, over a
 pool of warm worker pods. Actors are isolated with gVisor by default, or in
 microVMs where KVM is available. A suspended actor is checkpointed to object
 storage and resumes onto any free worker.
@@ -129,6 +130,10 @@ What the platform gives us, and what it means for the design:
   background, so if a node dies before the upload finishes, that state is
   gone. The core keeps the transcript of record, which means a lost snapshot
   costs warm state, not the conversation.
+- **Snapshots hold everything in memory**, including the conversation, and
+  Substrate doesn't encrypt them per actor. An editor of an atespace can
+  clone any actor in it. So nothing secret lives in a sandbox (ADR 0003), and
+  atespace access belongs to the core alone.
 - **Workers are privileged** (root, `SYS_ADMIN`, `NET_ADMIN`) and need trusted
   nodes. Isolation comes from the sandbox (gVisor or a microVM) inside the
   worker. Substrate nodes run nothing else.
@@ -157,7 +162,17 @@ A small server inside each actor, and the actor's entry point. It:
 - answers Substrate's wake probe, and after every resume re-checks the
   harness process (restarting it from on-disk state after a cold boot);
 - declares the version of the core–runner protocol it speaks, so the core
-  can refuse versions outside its supported range.
+  can refuse versions outside its supported range;
+- ignores SIGTERM on worker eviction, so that the core can suspend it
+  cleanly.
+
+**The protocol assumes connections break.** The router caps how long a
+stream can last, and a suspend breaks open connections. So a turn is
+*submitted* with one request. Its output is an **append-only event log**
+inside the runner, which the core *reads* with a cursor and resumes after
+any disconnect. No state lives only in a connection. The runner listens on
+port 80 and serves a wakeup probe, which is also its only signal that it was
+woken.
 
 Language: to be decided by the first goal's prototype.
 
