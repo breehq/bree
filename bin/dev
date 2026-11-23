@@ -7,6 +7,8 @@
 #   bin/dev ate      kubectl ate against the dev cluster
 #   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
 #   bin/dev secret   paste a dev secret without echoing it (e.g. secret claude-oauth-token)
+#   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
+#   bin/dev core-down  stop the port-forwards
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 set -a; source "$ROOT/dev/substrate.env"; set +a
@@ -87,6 +89,55 @@ put_secret() {
   say "stored $dir/$name (${#value} chars)"
 }
 
+RUN="$DEV/run"
+CORE_PORT="${BREE_CORE_PORT:-4100}"
+FORWARDS="api:18443 atenet-router:18444 idp:18445"
+
+core_down() {
+  for f in "$RUN"/pf-*.pid; do
+    [ -f "$f" ] || continue
+    kill -- "-$(cat "$f")" 2>/dev/null || true
+    rm -f "$f"
+  done
+}
+
+# The core's dev identity, port-forwards to ateapi, the router and the JWT issuer, and a
+# Service that lets sandboxes reach the core in this VM. Safe to re-run.
+core() {
+  need go kubectl
+  say "core identity (.dev/core-identity)"
+  (cd "$ROOT/dev/core-identity" && CGO_ENABLED=0 go run . -context "$CONTEXT" -out "$DEV/core-identity" 2> >(grep -v '^I[0-9]' >&2))
+  core_down
+  mkdir -p "$RUN"
+  for fw in $FORWARDS; do
+    svc="${fw%%:*}" port="${fw##*:}"
+    setsid bash -c "while true; do kubectl --context '$CONTEXT' -n ate-system port-forward svc/$svc $port:443 >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
+    echo $! > "$RUN/pf-$svc.pid"
+    say "port-forward $svc → localhost:$port"
+  done
+  addr="$(ip -4 route get 1.1.1.1 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')"
+  [ -n "$addr" ] || die "can't find this machine's address"
+  k get namespace bree-dev >/dev/null 2>&1 || k create namespace bree-dev >/dev/null
+  k apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: Service
+metadata: {name: core, namespace: bree-dev}
+spec:
+  ports: [{name: http, port: 80, targetPort: $CORE_PORT}]
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: core-dev
+  namespace: bree-dev
+  labels: {kubernetes.io/service-name: core}
+addressType: IPv4
+ports: [{name: http, port: $CORE_PORT}]
+endpoints: [{addresses: ["$addr"]}]
+YAML
+  say "Service core.bree-dev.svc → $addr:$CORE_PORT"
+}
+
 down() {
   source_tree
   (cd "$SRC" && hack/delete-kind-cluster.sh)
@@ -102,6 +153,8 @@ case "${1:-}" in
   up) up ;;
   dns) ipv4_only_dns ;;
   secret) shift; put_secret "$@" ;;
+  core) core ;;
+  core-down) core_down ;;
   egress-fix) egress_no_cross_sni_resumption ;;
   down) down ;;
   status) source_tree; status ;;
