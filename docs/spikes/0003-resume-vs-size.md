@@ -69,10 +69,8 @@ On gVisor, sandbox size barely affects time-to-first-response when the snapshot 
 
 ## What this means for Bree
 
-A sandbox that holds an application (databases, services, build caches, gigabytes of files) can't resume as fast as one that holds only the agent. Keep the conversational path small: the agent's sandbox stays lean, and application environments run in separate sandboxes that resume on demand. See ADR 0008 (proposed).
+On gVisor, a sandbox's size barely affects how fast it answers when it resumes on its own node. Size costs suspend time, disk, and resumes on another node. Long turns are still a problem, because a busy agent can't answer: [ADR 0008](../decisions/0008-front-agents-and-task-agents.md) separates a small front agent from task agents in workspaces.
 
 ## Still to measure
 
-- **gVisor**, which restores lazily (blocked on eldar-os#21). Expected to resume in close to constant time and pay per page touched, without the nesting penalty.
-- **microVM on bare metal** (short-lived rented hardware) for the true warm-up cost.
-- **Real model turns** in a lean agent sandbox.
+See [Open performance questions](README.md#open-performance-questions).
