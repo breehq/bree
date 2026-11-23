@@ -103,7 +103,12 @@ pool of warm worker pods. Actors are isolated with gVisor by default, or in
 microVMs where KVM is available. A suspended actor is checkpointed to object
 storage and resumes onto any free worker.
 
-**Mapping:** one Bree session is one **actor**. Its image and resource class
+**Agents ([ADR 0008](decisions/0008-front-agents-and-task-agents.md)):** a
+**front agent** talks to the people in a conversation and delegates through the
+core. A **task agent** does one task in its **workspace**: the actor holding the
+repository and the application environment.
+
+**Mapping:** each agent session is one **actor**. Its image and resource class
 come from an **ActorTemplate**, which `bree-substrate` defines. An
 **atespace** is Substrate's tenancy and policy boundary, and the plan is one
 per organization. Whether that holds at large numbers of organizations is an
@@ -140,10 +145,11 @@ What the platform gives us, and what it means for the design:
 - **Networking.** All TCP leaving an actor is redirected to the egress
   gateway. Other protocols are dropped, and DNS only resolves names that the
   policy allows. Outbound WebSocket and raw TCP are blocked.
-- **No application environment by default.** A session starts with a shell, a
-  file system and the harness. The agent asks for an application environment
-  (databases, services, a running app) only when the work needs one, and that
-  request goes through policy like any other.
+- **Application environments live in workspaces.** A front agent's actor has
+  no application environment. A task agent's workspace starts with a shell, the
+  repository and the harness. It starts databases, services or the app only
+  when the work needs them, and that request goes through policy like any
+  other.
 
 ### Runner (`bree-runner`)
 
