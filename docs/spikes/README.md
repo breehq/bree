@@ -7,7 +7,7 @@ Experiments that answer one question each, with their numbers. Numbered, never r
 | [0001](0001-substrate-smoke.md) | Does Agent Substrate run in our dev cluster, and how fast does a small actor resume? |
 | [0002](0002-runner-on-substrate.md) | Does the runner drive both harnesses end to end on Substrate, with no credentials in the sandbox? |
 | [0003](0003-resume-vs-size.md) | How does sandbox size (memory and files) affect suspend and resume? |
-| [0004](0004-real-turns.md) | How long do real model turns take, from a suspended sandbox, and does a session continue after a suspend? |
+| [0004](0004-real-turns.md) | How long do real model turns take from a suspended sandbox, and does a session continue after a suspend? |
 
 ## Open performance questions
 
