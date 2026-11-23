@@ -115,6 +115,10 @@ core() {
     echo $! > "$RUN/pf-$svc.pid"
     say "port-forward $svc → localhost:$port"
   done
+  (cd "$ROOT/dev/router-bridge" && CGO_ENABLED=0 go build -o "$DEV/bin/router-bridge" .)
+  setsid bash -c "while true; do '$DEV/bin/router-bridge' -identity '$DEV/core-identity' >>'$RUN/router-bridge.log' 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
+  echo $! > "$RUN/pf-router-bridge.pid"
+  say "router bridge → http://127.0.0.1:18446 (see dev/router-bridge)"
   addr="$(ip -4 route get 1.1.1.1 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')"
   [ -n "$addr" ] || die "can't find this machine's address"
   k get namespace bree-dev >/dev/null 2>&1 || k create namespace bree-dev >/dev/null

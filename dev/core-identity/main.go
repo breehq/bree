@@ -1,5 +1,5 @@
 // Command core-identity writes the dev core's credentials for Substrate into a directory:
-// ca.pem (Substrate's service CA), router.pem (a router client certificate chain and key,
+// ca.pem (Substrate's service CA), router.pem (a router client certificate, its issuer and key,
 // from a PodCertificateRequest for the atenet-client identity), and ateapi.token.
 // In production the core gets these from its own pod certificate and projected token.
 package main
@@ -67,10 +67,13 @@ func run(ctx context.Context, kubeContext, out string) error {
 	if err != nil {
 		return fmt.Errorf("listing ClusterTrustBundles: %w", err)
 	}
-	var ca []byte
+	var ca, clientRoots []byte
 	for _, b := range ctbs.Items {
-		if b.Spec.SignerName == serviceSigner {
+		switch b.Spec.SignerName {
+		case serviceSigner:
 			ca = append(ca, []byte(b.Spec.TrustBundle)...)
+		case podSigner:
+			clientRoots = append(clientRoots, []byte(b.Spec.TrustBundle)...)
 		}
 	}
 	if len(ca) == 0 {
@@ -84,7 +87,9 @@ func run(ctx context.Context, kubeContext, out string) error {
 	if err != nil {
 		return err
 	}
-	if err := write(out, "router.pem", append([]byte(chain), keyPEM...)); err != nil {
+	// The issuer goes with the chain so TLS clients can match the router's accepted CAs.
+	full := append([]byte(chain), clientRoots...)
+	if err := write(out, "router.pem", append(full, keyPEM...)); err != nil {
 		return err
 	}
 

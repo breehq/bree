@@ -24,6 +24,8 @@ How Bree uses Agent Substrate, checked against the source of v1.0.0 (`.dev/subst
 - WebSocket upgrades are supported inbound, but the route timeout (`--route-timeout`, default **5 min**) likely caps a stream's lifetime. The runner protocol therefore must not depend on long-lived connections (see the architecture doc).
 - `kubectl ate proxy actor` is for development only. It uses the `atenet-client` identity.
 
+- **Erlang/OTP clients can't authenticate to the router.** The router's TLS CertificateRequest lists ECDSA and RSA signature algorithms but not Ed25519, while Substrate's pod-identity CA signs client certificates with Ed25519. Go's TLS client sends the certificate anyway. OTP checks the issuer's signature algorithm against the server's list and sends no certificate, so the router answers `certificate_required`. No OTP option changes this. The upstream fix: the router advertises Ed25519, or the pod-identity CA uses ECDSA P-256 (as the actor-ID CA already does). Until then, the core needs a sidecar that holds the client certificate. In dev, `dev/router-bridge` does this, listening on loopback only.
+
 ## Wake and lifecycle
 
 - `wakeupProbe.httpGet{path, port}` is polled until it returns HTTP 200 on every wake, whether cold boot or restore, and never while the actor is running. If the probe times out, the actor goes CRASHED and needs `RevertActor`. This probe is the runner's only per-wake signal.
