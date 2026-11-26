@@ -3,6 +3,7 @@
 /runner/
 /substrate/
 /egress/
+/cli/
 
 .env
 .env.local

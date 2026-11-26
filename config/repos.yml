@@ -27,3 +27,8 @@ repos:
     repo: benjaminwood/bree-egress
     path: egress
     description: Egress gateway (default deny, per-host allowlists, credential injection)
+
+  - name: cli
+    repo: benjaminwood/bree-cli
+    path: cli
+    description: Go CLI, Bree's first human interface (setup, onboarding, configuration, day-to-day use)

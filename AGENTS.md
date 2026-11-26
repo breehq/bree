@@ -21,6 +21,8 @@ into a gitignored directory here:
   identity, intent, sessions, policy, gateways, API, MCP and the web UI
 - `runner/` → `benjaminwood/bree-runner`: the process inside each agent session
   that drives Claude Code or Codex over ACP
+- `cli/` → `benjaminwood/bree-cli`: the Go CLI, Bree's first human interface
+  (ADR 0010)
 - `docs/`: vision, architecture and decisions, for the whole system
 - `config/repos.yml`: the manifest of project repos
 - `bin/`: `bootstrap` (clone what's missing), `sync` (fast-forward clean
