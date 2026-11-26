@@ -28,6 +28,11 @@ repos:
     path: egress
     description: Egress gateway (default deny, per-host allowlists, credential injection)
 
+  - name: builder
+    repo: benjaminwood/bree-builder
+    path: builder
+    description: Builds environments from .bree/ definitions with BuildKit (Go)
+
   - name: cli
     repo: benjaminwood/bree-cli
     path: cli

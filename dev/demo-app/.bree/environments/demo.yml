@@ -1,0 +1,40 @@
+# A small app for trying environment builds end to end: PostgreSQL, seeded in
+# the warm stage, so every workspace starts with the database running.
+version: 0
+base: debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+
+env:
+  LANG: C.UTF-8
+
+steps:
+  postgres:
+    run: |
+      apt-get update
+      apt-get install -y --no-install-recommends postgresql-15 ca-certificates git
+      rm -rf /var/lib/apt/lists/*
+
+  app:
+    needs: [postgres]
+    run: mkdir -p /opt/demo && cp -r app/. /opt/demo/
+    inputs: [app/**]
+
+services:
+  db:
+    run: >-
+      su postgres -c "/usr/lib/postgresql/15/bin/postgres
+      -D /var/lib/postgresql/15/main
+      -c config_file=/etc/postgresql/15/main/postgresql.conf
+      -c listen_addresses=127.0.0.1
+      -c dynamic_shared_memory_type=mmap"
+    ready: pg_isready -h 127.0.0.1
+
+warm:
+  services: [db]
+  run: |
+    su postgres -c "psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -f db/seed.sql"
+    su postgres -c "psql -h 127.0.0.1 -c 'CREATE DATABASE demo_template TEMPLATE demo'"
+  inputs: [db/**]
+
+workspace:
+  resources: {cpu: 2, memory: 2Gi}
+  capabilities: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]

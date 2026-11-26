@@ -23,6 +23,8 @@ into a gitignored directory here:
   that drives Claude Code or Codex over ACP
 - `cli/` → `benjaminwood/bree-cli`: the Go CLI, Bree's first human interface
   (ADR 0010)
+- `builder/` → `benjaminwood/bree-builder`: builds environments from `.bree/`
+  definitions with BuildKit (ADR 0016)
 - `docs/`: vision, architecture and decisions, for the whole system
 - `config/repos.yml`: the manifest of project repos
 - `bin/`: `bootstrap` (clone what's missing), `sync` (fast-forward clean

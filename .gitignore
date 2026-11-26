@@ -4,6 +4,7 @@
 /substrate/
 /egress/
 /cli/
+/builder/
 
 .env
 .env.local

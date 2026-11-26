@@ -8,6 +8,7 @@
 #   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
 #   bin/dev secret   paste a dev secret without echoing it (e.g. secret claude-oauth-token)
 #   bin/dev egress   build bree-egress and deploy it to the cluster
+#   bin/dev builder  deploy environment builds: zot, BuildKit and bree-builder (ADR 0016)
 #   bin/dev observability  deploy log collection and VictoriaLogs (ADR 0015)
 #   bin/dev logs     query the cluster's logs: bin/dev logs '<LogsQL>' [limit]
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
@@ -52,6 +53,7 @@ up() {
   egress_no_cross_sni_resumption
   egress
   observability
+  builder
   say "install kubectl-ate into $GOBIN"
   (cd "$SRC" && go install ./cmd/kubectl-ate)
   status
@@ -102,6 +104,33 @@ egress() {
 }
 
 LOGS_PORT=19428
+BUILDER_PORT=18447
+
+# Environment builds: zot and BuildKit (dev/builds.yaml), then bree-builder from builder/.
+# Images go to the kind registry, which Substrate's workers reach as localhost:5001.
+builder() {
+  need docker kubectl
+  [ -d "$ROOT/builder" ] || die "builder/ is missing (run bin/bootstrap)"
+  local agent="$ROOT/substrate/.dev-agent-layer"
+  [ -s "$agent" ] || die "no agent layer yet: run bin/dev-deploy in substrate/"
+  k apply -f "$ROOT/dev/builds.yaml" >/dev/null
+  say "build and push bree-builder"
+  docker build -q -t "$REGISTRY/bree-builder:dev" "$ROOT/builder" >/dev/null
+  docker push -q "$REGISTRY/bree-builder:dev" >/dev/null
+  local digest
+  digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-builder:dev")"
+  sed -e "s|\${IMAGE}|$REGISTRY/bree-builder@${digest##*@}|" \
+      -e "s|\${BUILDKIT}|tcp://buildkitd.bree-system.svc:1234|" \
+      -e "s|\${PUSH_PREFIX}|kind-registry:5000|" \
+      -e "s|\${PULL_PREFIX}|localhost:$KIND_REGISTRY_PORT|" \
+      -e "s|\${CACHE_PREFIX}|zot.bree-system.svc:5000|" \
+      -e "s|\${AGENT_LAYER}|$(sed "s|^localhost:$KIND_REGISTRY_PORT|kind-registry:5000|" "$agent")|" \
+      -e "s|\${INSECURE}|true|" \
+    "$ROOT/builder/deploy/bree-builder.yaml" | k apply -f - >/dev/null
+  k -n bree-system rollout status statefulset/buildkitd --timeout=180s >/dev/null
+  k -n bree-system rollout status statefulset/bree-builder --timeout=180s >/dev/null
+  say "bree-builder ready (the core reaches it at http://127.0.0.1:$BUILDER_PORT after bin/dev core)"
+}
 
 observability() {
   need kubectl
@@ -166,6 +195,11 @@ core() {
   setsid bash -c "while true; do '$DEV/bin/router-bridge' -identity '$DEV/core-identity' >>'$RUN/router-bridge.log' 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
   echo $! > "$RUN/pf-router-bridge.pid"
   say "router bridge → http://127.0.0.1:18446 (see dev/router-bridge)"
+  if k -n bree-system get svc bree-builder >/dev/null 2>&1; then
+    setsid bash -c "while true; do kubectl --context '$CONTEXT' -n bree-system port-forward svc/bree-builder $BUILDER_PORT:8080 >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
+    echo $! > "$RUN/pf-builder.pid"
+    say "port-forward bree-builder → localhost:$BUILDER_PORT"
+  fi
   addr="$(ip -4 route get 1.1.1.1 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')"
   [ -n "$addr" ] || die "can't find this machine's address"
   k get namespace bree-dev >/dev/null 2>&1 || k create namespace bree-dev >/dev/null
@@ -228,6 +262,7 @@ case "${1:-}" in
   secret) shift; put_secret "$@" ;;
   core) core ;;
   egress) egress ;;
+  builder) builder ;;
   observability) observability ;;
   logs) shift; logs "$@" ;;
   core-down) core_down ;;

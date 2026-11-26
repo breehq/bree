@@ -398,6 +398,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
 | `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
 | `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor and the current turn to a principal, then to a credential |
+| `benjaminwood/bree-builder` | `builder/` | Builds environments from `.bree/` definitions with BuildKit ([ADR 0016](decisions/0016-environment-builds.md)) |
 | `benjaminwood/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 
 Planned, created when their first code lands:
