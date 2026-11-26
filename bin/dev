@@ -7,6 +7,7 @@
 #   bin/dev ate      kubectl ate against the dev cluster
 #   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
 #   bin/dev secret   paste a dev secret without echoing it (e.g. secret claude-oauth-token)
+#   bin/dev egress   build bree-egress and deploy it to the cluster
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
 #   bin/dev core-down  stop the port-forwards
 set -euo pipefail
@@ -47,6 +48,7 @@ up() {
     --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client)
   ipv4_only_dns
   egress_no_cross_sni_resumption
+  egress
   say "install kubectl-ate into $GOBIN"
   (cd "$SRC" && go install ./cmd/kubectl-ate)
   status
@@ -76,6 +78,24 @@ egress_no_cross_sni_resumption() {
     | jq --arg v "$patched" '.data["envoy.yaml"] = $v' | k apply -f - >/dev/null
   k -n ate-system rollout restart deployment/atenet-egress >/dev/null
   k -n ate-system rollout status deployment/atenet-egress >/dev/null
+}
+
+REGISTRY="localhost:$KIND_REGISTRY_PORT"
+CORE_URL="http://core.bree-dev.svc.cluster.local"
+
+# bree-egress, from the egress/ checkout: the gateway's credential provider for bree.bot.
+egress() {
+  need docker kubectl
+  [ -d "$ROOT/egress" ] || die "egress/ is missing (run bin/bootstrap)"
+  say "build and push bree-egress"
+  docker build -q -t "$REGISTRY/bree-egress:dev" "$ROOT/egress" >/dev/null
+  docker push -q "$REGISTRY/bree-egress:dev" >/dev/null
+  local digest
+  digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-egress:dev")"
+  sed -e "s|\${IMAGE}|$REGISTRY/bree-egress@${digest##*@}|" -e "s|\${CORE_URL}|$CORE_URL|" \
+    "$ROOT/egress/deploy/bree-egress.yaml" | k apply -f - >/dev/null
+  k -n bree-system rollout status deployment/bree-egress --timeout=120s >/dev/null
+  say "bree-egress ready (core at $CORE_URL)"
 }
 
 put_secret() {
@@ -140,6 +160,28 @@ ports: [{name: http, port: $CORE_PORT}]
 endpoints: [{addresses: ["$addr"]}]
 YAML
   say "Service core.bree-dev.svc → $addr:$CORE_PORT"
+  core_kube_identity
+}
+
+# The core checks bree-egress's token with a TokenReview, as its own service account.
+core_kube_identity() {
+  local dir="$DEV/core-identity"
+  k get namespace bree-system >/dev/null 2>&1 || k create namespace bree-system >/dev/null
+  k apply -f - >/dev/null <<YAML
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: bree-core, namespace: bree-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: bree-core-token-review}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: system:auth-delegator}
+subjects: [{kind: ServiceAccount, name: bree-core, namespace: bree-system}]
+YAML
+  k config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}' > "$dir/kube-api-url"
+  k config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > "$dir/kube-ca.pem"
+  (umask 077; k -n bree-system create token bree-core --duration=24h > "$dir/kube.token")
+  say "core service account bree-system/bree-core (TokenReview; token lasts 24h)"
 }
 
 down() {
@@ -158,6 +200,7 @@ case "${1:-}" in
   dns) ipv4_only_dns ;;
   secret) shift; put_secret "$@" ;;
   core) core ;;
+  egress) egress ;;
   core-down) core_down ;;
   egress-fix) egress_no_cross_sni_resumption ;;
   down) down ;;
