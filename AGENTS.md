@@ -78,6 +78,10 @@ the rule.
    Harness-specific code lives in `bree-runner`, never in `bree-core`.
 8. **Audit everything that acts.** Every tool call, egress decision, approval
    and configuration change writes an audit event attributed to a principal.
+9. **Make it observable.** Log important events as structured JSON with their
+   correlation keys (org, agent, turn, actor, trace), never secrets. Agents
+   debug Bree by querying logs, so a feature isn't done until it's queryable
+   ([ADR 0015](docs/decisions/0015-observability.md)).
 
 ## Scaling posture
 

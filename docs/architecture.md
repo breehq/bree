@@ -37,6 +37,10 @@ in [decisions/](decisions/).
    enforces it with composite foreign keys and forced row-level security
    ([ADR 0009](decisions/0009-organizations-are-tenants.md)). This keeps the
    move to cells (see [Scaling](#scaling)) mechanical.
+8. **Observable by agents.** The software factory that builds Bree is
+   agent-first too. Anything important is a structured log line with its
+   correlation keys, and every log is queryable in the cluster by people and
+   agents alike ([ADR 0015](decisions/0015-observability.md)).
 
 ## System overview
 
