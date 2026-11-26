@@ -1,6 +1,6 @@
 # 0004: Real model turns on gVisor
 
-**Date:** 2026-11-23 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per actor · **Image:** as in [0002](0002-runner-on-substrate.md) · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Script:** `bree-substrate/bench/turns <claude-code|codex> [reps]`
+**Date:** 2026-11-23 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per actor · **Image:** as in [0002](0002-runner-on-substrate.md) · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Script:** `bree-substrate/bench/turns` (removed with the Kubernetes Secrets stand-in, ADR 0012; turn benchmarks now go through the core)
 
 **Status:** Claude Code done. Codex is paused: its dev key returned 401, so its turns never reached the model, but they did measure the resume path, since each 401 came back from the provider through the egress gateway.
 
