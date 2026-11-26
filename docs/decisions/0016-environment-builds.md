@@ -59,13 +59,14 @@ After the image is built, the core makes it the environment's template, then run
 
 Workspaces fork from that tag with their services already running (spike 0006).
 
-- **Keys.** The warm tag is keyed on the template and on the warm stage's own definition and inputs.
+- **Keys.** A build's key covers its image digest (warm inputs are a layer of it), its runtime (services, the warm stage, resources) and the install's sandbox spec. Images get a fixed creation time, so an unchanged build has the same digest, and a build whose key matches a ready one reuses that build's template and tag without warming again.
+- **Scripts stop at the first failure.** Steps and the warm stage run with `sh -e`.
 - **Seeded data lives here, not in image layers.** A data directory in a layer is copied whole on its first write.
 - **Resets.** A definition can keep a template database for resets inside the workspace.
 - **Tag lifetimes.** The core reference-counts tags, so a tag that workspaces still borrow is never deleted.
 
 ### Sources: uploaded by content
-- A build runs against a **source tree**, which the CLI uploads by content (spike 0007). The CLI hashes the working tree as git sees it, uploads only the blobs and directory nodes the server lacks, and names the tree by its digest.
+- A build runs against a **source tree**, which the CLI uploads by content (spike 0007). The builder reads the definition from the tree, so a build is a function of the tree alone. The CLI hashes the working tree as git sees it, uploads only the blobs and directory nodes the server lacks, and names the tree by its digest.
 - This is how the CLI builds and runs from uncommitted changes without a push. Git refs as sources come later, using the same tree format.
 - Blobs are stored per organization and are never deduplicated across organizations.
 
@@ -104,7 +105,7 @@ A later CI feature should be able to reuse builds, steps, caches and the warm st
   - per-organization BuildKit daemons on build nodes;
   - zot;
   - a blob store for sources;
-  - builds in the core (with their steps, statuses, logs and resulting image, template and warm tag);
+  - builds in the core (with their steps, statuses and resulting image, template and warm tag; logs stream to the caller and to the log store, and aren't kept in the core's database);
   - CLI commands to build from local files.
 - **Environments gain a source.** An environment comes from a `.bree` definition, or from the install spec as today. Environments with a definition record which repository path and tree they were built from (repositories arrive later, ADR 0014).
 - **Specs carry what Substrate needs.** Definitions declare what workspaces need at run time, such as resources and Linux capabilities: Substrate drops capabilities by default, and Postgres needs some (spike 0006).
@@ -113,4 +114,5 @@ A later CI feature should be able to reuse builds, steps, caches and the warm st
   - Substrate workers pull images with node-level credentials only, so isolation between organizations' images rests on the core choosing digests. Revisit this with Substrate upstream.
   - Memory snapshots can degrade to cold boots after a Substrate runtime upgrade, so warm tags need rebuilding when the runtime changes.
   - How a workspace receives the full source tree, given that the warm stage saw only its declared inputs.
-  - Build logs and step results as queryable records (0015).
+  - Build logs as queryable records (0015).
+  - Collecting tags and templates no build points to any more.

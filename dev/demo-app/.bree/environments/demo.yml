@@ -12,6 +12,8 @@ steps:
       apt-get update
       apt-get install -y --no-install-recommends postgresql-15 ca-certificates git
       rm -rf /var/lib/apt/lists/*
+      # A workspace's own database, reachable only inside it: no passwords.
+      sed -i -E 's/(scram-sha-256|md5|peer)$/trust/' /etc/postgresql/15/main/pg_hba.conf
 
   app:
     needs: [postgres]

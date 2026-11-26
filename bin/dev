@@ -129,6 +129,8 @@ builder() {
     "$ROOT/builder/deploy/bree-builder.yaml" | k apply -f - >/dev/null
   k -n bree-system rollout status statefulset/buildkitd --timeout=180s >/dev/null
   k -n bree-system rollout status statefulset/bree-builder --timeout=180s >/dev/null
+  # A port-forward stays bound to the replaced pod; its loop in `core` starts a fresh one.
+  pkill -f "^kubectl .*port-forward svc/bree-builder" || true
   say "bree-builder ready (the core reaches it at http://127.0.0.1:$BUILDER_PORT after bin/dev core)"
 }
 

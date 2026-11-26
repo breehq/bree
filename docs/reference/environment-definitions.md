@@ -76,7 +76,7 @@ A step runs a command on the base image merged with the layers of the steps it `
 
 | Field | Required | Meaning |
 |---|---|---|
-| `run` | yes | A shell command (`sh -c`). |
+| `run` | yes | A shell script, run with `sh -e`: it stops at the first command that fails. |
 | `needs` | no | Steps whose layers this step builds on. The graph must be acyclic. |
 | `inputs` | no | Globs (`*`, `**`, `{a,b}`, a leading `!` to exclude; later patterns win) naming the files the step reads. Matched against the source tree. A directory matches recursively. |
 | `env` | no | Variables for this step only, added to the top-level `env`. |
@@ -114,7 +114,7 @@ Workspaces fork from that snapshot with the services running.
 |---|---|---|
 | `needs` | no | Steps whose layers the warm stage needs. Default: all of them. |
 | `services` | no | Services to start before `run`, and to keep running in the snapshot. |
-| `run` | no | Migrations, seeds, or anything else that should be done once per build. |
+| `run` | no | Migrations, seeds, or anything else that should be done once per build. A shell script, run with `sh -e` in `/workspace`. |
 | `inputs` | no | Files the warm stage reads, as for steps. Together with the image, they key the snapshot. |
 
 ### Workspace
