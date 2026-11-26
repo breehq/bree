@@ -27,7 +27,4 @@ How it is built:
 - The OpenAPI spec becomes a real contract. The CLI's client and the SDKs are built from it.
 - `mix bree` is retired once the CLI covers what it does. The `/poc` page stays a dev-only debugging aid until a real UI exists, if one ever does.
 - A web UI, if we build one, calls the same domain functions and API (rule 6). It adds no capability of its own.
-- **Open:**
-  - How the CLI signs in: the login flow, where credentials are stored, and several servers or organizations per user.
-  - How the first person on a fresh install proves they may create its first organization.
-  - Distribution and updates.
+- The CLI's target design is in bree-cli's [`docs/design.md`](https://github.com/benjaminwood/bree-cli/blob/main/docs/design.md), covering sign-in, credentials, onboarding, output, the API client and distribution. It also lists what each part needs from the core. Pieces are built when the work in hand needs them.
