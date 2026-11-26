@@ -31,8 +31,10 @@ in [decisions/](decisions/).
    through the HTTP API and MCP. The web UI calls the same functions. No
    feature exists only in the UI.
 7. **Everything is scoped to an organization.** Every tenant-owned row carries
-   an `org_id`, and domain code never queries across organizations. This keeps
-   the move to cells (see [Scaling](#scaling)) mechanical.
+   an `org_id`, and domain code never queries across organizations. Postgres
+   enforces it with composite foreign keys and forced row-level security
+   ([ADR 0009](decisions/0009-organizations-are-tenants.md)). This keeps the
+   move to cells (see [Scaling](#scaling)) mechanical.
 
 ## System overview
 
@@ -237,7 +239,9 @@ agreement with a vendor.
 ### Principals
 
 - **Organization**: the tenant. It owns Bree's configuration, policy, memory
-  and audit log.
+  and audit log. An install hosts any number of organizations, one by default.
+  External workspaces (Slack, GitHub, Linear) are its **connections**, not
+  columns on the organization.
 - **Member**: a human in an organization. A member is linked to their external
   identities (Slack user, GitHub user, Linear user) and to their OAuth grants,
   which the core holds.
