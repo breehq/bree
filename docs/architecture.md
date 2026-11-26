@@ -117,7 +117,11 @@ core. A **task agent** does one task in its **workspace**: the actor holding the
 repository and the application environment. A workspace is an instance of an
 **environment**, the organization's definition of what a workspace looks like.
 An organization has any number of environments, and each task runs in one
-([ADR 0014](decisions/0014-environments.md)).
+([ADR 0014](decisions/0014-environments.md)). A repository defines its own in
+`.bree/environments/`: a graph of cached build steps, then a warm stage that
+starts and seeds services, snapshotted so workspaces fork with them running
+([ADR 0016](decisions/0016-environment-builds.md),
+[the format](reference/environment-definitions.md)).
 
 **Mapping:** each agent session is one **actor**. Its image and resource class
 come from an **ActorTemplate**, which `bree-substrate` defines. An
