@@ -44,4 +44,8 @@
 - **What the core now needs from Kubernetes:** permission to create TokenReviews, and an address and service account for reaching the API server.
 - **Losing the install key loses every organization's secrets.** Operators must back it up. Rotation (rewrapping data keys) is a later step.
 - **In dev, the internal endpoint is plain HTTP across the cluster-to-VM bridge.** In production, the core's internal listener uses TLS.
-- **Open:** per-principal credentials (a person's GitHub token) use the same path, keyed by the running turn's principal. Deleting an organization's runtime when the organization is deleted.
+- **Open:**
+  - Per-principal credentials (a person's GitHub token) use the same path, keyed by the running turn's principal.
+  - Deleting an organization's runtime when the organization is deleted.
+  - Deleting templates a newer spec has replaced, once no actor uses them.
+  - In dev the core acts as Substrate's bootstrap owner. Production gives it a role that can create atespaces, templates and actors, and nothing more.
