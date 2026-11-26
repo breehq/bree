@@ -74,9 +74,10 @@ Enterprise grade from day one: isolation, sandboxing, least privilege, a
 complete audit trail and no shortcuts.
 
 ### Agent-first platform
-Everything a human can do in Bree's web UI, an agent can do first, through the
-API and MCP. That includes registration and setup. The web UI is one client of
-the platform, not the place where the platform lives.
+Everything a human can do in Bree, an agent can do first, through the API and
+MCP. That includes registration and setup. People start with the CLI: anything
+a web UI could do, the CLI does first. A web UI, if there is one, is one more
+client of the platform, not the place where the platform lives.
 
 ## What Bree is not
 

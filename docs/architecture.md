@@ -27,9 +27,11 @@ in [decisions/](decisions/).
 5. **Harness parity.** Claude Code and Codex are equals. Differences between
    them are handled in the runner, never in the core. A conformance suite runs
    the same scenarios against both.
-6. **Agent-first platform.** Every operation is a domain function exposed
-   through the HTTP API and MCP. The web UI calls the same functions. No
-   feature exists only in the UI.
+6. **Agent-first platform, CLI first.** Every operation is a domain function
+   exposed through the HTTP API and MCP. The CLI is the first human interface:
+   anything a web UI could do, the CLI does first
+   ([ADR 0010](decisions/0010-cli-first.md)). A web UI calls the same
+   functions and never leads.
 7. **Everything is scoped to an organization.** Every tenant-owned row carries
    an `org_id`, and domain code never queries across organizations. Postgres
    enforces it with composite foreign keys and forced row-level security
@@ -43,9 +45,9 @@ in [decisions/](decisions/).
  GitHub ┼─▶ Ingress ─▶ Core (Phoenix) ──HTTP/WS─┼─▶ router ─▶ Actor: Runner ─ACP─▶ Harness       │
  Linear ┘              │ identity, intent,      │   (wakes a      (one per        (Claude Code   │
                        │ routing, sessions,     │    suspended    session)         or Codex)     │
- API ──────────────────┤ policy, approvals,     │    actor)                          │           │
+ CLI ─▶ API ───────────┤ policy, approvals,     │    actor)                          │           │
  MCP ──────────────────┤ audit                  │                                    │ all TCP   │
- Web (LiveView) ───────┘  │  ▲   ▲              │                                    ▼           │
+ Web UI (later) ───────┘  │  ▲   ▲              │                                    ▼           │
                           │  │   └── MCP ───────┼── tool calls ── Substrate egress gateway       │
                           │  │                  │                 (default deny, TLS intercept)  │
                           │  └── FetchSecret ───┼── bree-egress ◀─┘ credential provider          │
@@ -300,7 +302,8 @@ human widens the intent or says no.
 ## Agent-first platform
 
 - The domain layer is Phoenix contexts, with operations shared by the HTTP API
-  (JSON, with an OpenAPI spec), the platform MCP server and the LiveView UI.
+  (JSON, with an OpenAPI spec), the platform MCP server, the CLI and any
+  later web UI.
 - **Registration and setup are agent-first.** An agent can create an
   organization and obtain a scoped credential through the API. A human claims
   ownership by verifying an email address before anything privileged happens.
@@ -380,7 +383,7 @@ Planned, created when their first code lands:
 |---|---|
 | `bree-infra` | Cloud foundations: accounts, clusters, Postgres, KMS, object storage, DNS, environments. Has tighter access than the rest |
 | `bree-evals` | Scenario suites, session replays and the harness conformance suite |
-| `bree-cli` | Agent-first CLI for registration, setup and configuration, plus SDKs generated from the OpenAPI spec |
+| `bree-cli` | The Go CLI, Bree's first human interface (ADR 0010): setup, onboarding, configuration and day-to-day use. Plus SDKs generated from the OpenAPI spec |
 | `bree-skills` | First-party skills and playbooks shipped to organizations |
 | `bree-site` | bree.bot website and public docs |
 

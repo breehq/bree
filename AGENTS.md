@@ -68,9 +68,10 @@ the rule.
    to keep going. Surface it to the humans involved.
 5. **Organization scope.** Every tenant-owned table has `org_id`. Never query
    across organizations in domain code. IDs are UUIDv7.
-6. **Agent-first.** Every new capability is a domain function exposed through
-   the HTTP API and the platform MCP. The web UI calls the same function.
-   Never ship a UI-only feature.
+6. **Agent-first, CLI first.** Every new capability is a domain function
+   exposed through the HTTP API and the platform MCP, and usable from the CLI
+   before any web UI. A web UI calls the same function. Never ship a UI-only
+   feature.
 7. **Harness parity.** Anything that works with Claude Code works with Codex.
    Harness-specific code lives in `bree-runner`, never in `bree-core`.
 8. **Audit everything that acts.** Every tool call, egress decision, approval
