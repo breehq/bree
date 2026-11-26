@@ -10,6 +10,7 @@ Experiments that answer one question each, with their numbers. Numbered, never r
 | [0004](0004-real-turns.md) | How long do real model turns take from a suspended sandbox, and does a session continue after a suspend? |
 | [0005](0005-buildkit-environment-builds.md) | Can an environment, a DAG of steps with declared inputs, compile to BuildKit and cache the way we want? |
 | [0006](0006-warm-postgres.md) | Can a workspace start from a Substrate snapshot with PostgreSQL running and seeded, and how fast? |
+| [0007](0007-content-addressed-upload.md) | What does it cost to upload local files by content, sending only what the server lacks? |
 
 ## Open performance questions
 
