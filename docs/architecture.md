@@ -315,6 +315,12 @@ human widens the intent or says no.
   the human.
 - Bree can configure Bree through the same platform MCP, under the same policy
   as any other tool. This is how self-improvement turns into actual changes.
+- **Bree discovers what she can do as she needs it**
+  ([ADR 0013](decisions/0013-progressive-disclosure.md)). Her prompt is a map,
+  her tools describe themselves, a capability catalog generated from code
+  answers her questions (`bree_help`), skills hold procedures, and the core
+  leaves one-line hints when a turn makes something relevant. She checks the
+  catalog before she says no.
 
 ## Configuration: what the team builds together
 
