@@ -9,6 +9,7 @@ Experiments that answer one question each, with their numbers. Numbered, never r
 | [0003](0003-resume-vs-size.md) | How does sandbox size (memory and files) affect suspend and resume? |
 | [0004](0004-real-turns.md) | How long do real model turns take from a suspended sandbox, and does a session continue after a suspend? |
 | [0005](0005-buildkit-environment-builds.md) | Can an environment, a DAG of steps with declared inputs, compile to BuildKit and cache the way we want? |
+| [0006](0006-warm-postgres.md) | Can a workspace start from a Substrate snapshot with PostgreSQL running and seeded, and how fast? |
 
 ## Open performance questions
 

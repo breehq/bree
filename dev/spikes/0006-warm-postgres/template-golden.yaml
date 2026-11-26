@@ -1,0 +1,28 @@
+metadata:
+  atespace: bree-spike
+  name: pg-golden
+workerSelector:
+  matchLabels:
+    workload: bree-sandbox-gvisor
+containers:
+- name: pg
+  image: localhost:5001/bree-spike-warm-pg@sha256:2e1acacb497eb4dacf54351d818d611d727eb7eb11fc22a275bdeaf1c570565c
+  env:
+  - name: PGTZ
+    value: UTC
+  - name: SEED_ON_START
+    value: "200000"
+  securityContext:
+    capabilities:
+      add: ["NET_BIND_SERVICE", "CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER"]
+  wakeupProbe:
+    httpGet:
+      path: /healthz
+      port: 80
+    timeoutSeconds: 180
+resources:
+  limits:
+    cpuMillicores: 2000
+    memoryBytes: 2147483648
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY
