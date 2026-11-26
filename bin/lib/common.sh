@@ -47,3 +47,12 @@ is_dirty() {
 default_branch() {
   git -C "$1" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || echo main
 }
+
+# The checkout directory of a manifest repo, by name.
+repo_dir() {
+  local name repo path ref optional
+  while IFS=$'\t' read -r name repo path ref optional; do
+    [ "$name" = "$1" ] && { echo "$ROOT/$path"; return; }
+  done < <(manifest_rows)
+  die "no repo named $1 in $MANIFEST"
+}

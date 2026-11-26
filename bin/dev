@@ -13,6 +13,8 @@
 #   bin/dev logs     query the cluster's logs: bin/dev logs '<LogsQL>' [limit]
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
 #   bin/dev core-down  stop the port-forwards
+#   bin/dev sandbox  build the sandbox image and agent layer (the substrate repo's bin/dev-deploy)
+#   bin/dev smoke    build dev/demo-app and check a task's warm workspace, from the CLI (dev/smoke.sh)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 set -a; source "$ROOT/dev/substrate.env"; set +a
@@ -35,6 +37,12 @@ source_tree() {
 
 cluster_exists() { (cd "$SRC" && hack/kind.sh get clusters 2>/dev/null) | grep -qx "$KIND_CLUSTER_NAME"; }
 
+# The sandbox image, the install's sandbox spec and the agent layer the builder adds to images.
+sandbox() {
+  say "sandbox image and agent layer"
+  KUBE_CONTEXT="$CONTEXT" "$(repo_dir substrate)/bin/dev-deploy"
+}
+
 up() {
   need git go docker kubectl
   source_tree
@@ -49,8 +57,12 @@ up() {
   (cd "$SRC" && go run ./cmd/ate-setup deploy ate-system \
     --credential-provider="$CREDENTIAL_PROVIDER" \
     --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client)
+  # Worker images aren't part of the install; worker pools name them.
+  say "publish worker images"
+  (cd "$SRC" && go run ./cmd/ate-setup publish worker-images)
   ipv4_only_dns
   egress_no_cross_sni_resumption
+  sandbox
   egress
   observability
   builder
@@ -91,14 +103,14 @@ CORE_URL="http://core.bree-dev.svc.cluster.local"
 # bree-egress, from the egress/ checkout: the gateway's credential provider for bree.bot.
 egress() {
   need docker kubectl
-  [ -d "$ROOT/egress" ] || die "egress/ is missing (run bin/bootstrap)"
+  [ -d "$(repo_dir egress)" ] || die "the egress repo is missing (run bin/bootstrap)"
   say "build and push bree-egress"
-  docker build -q -t "$REGISTRY/bree-egress:dev" "$ROOT/egress" >/dev/null
+  docker build -q -t "$REGISTRY/bree-egress:dev" "$(repo_dir egress)" >/dev/null
   docker push -q "$REGISTRY/bree-egress:dev" >/dev/null
   local digest
   digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-egress:dev")"
   sed -e "s|\${IMAGE}|$REGISTRY/bree-egress@${digest##*@}|" -e "s|\${CORE_URL}|$CORE_URL|" \
-    "$ROOT/egress/deploy/bree-egress.yaml" | k apply -f - >/dev/null
+    "$(repo_dir egress)/deploy/bree-egress.yaml" | k apply -f - >/dev/null
   k -n bree-system rollout status deployment/bree-egress --timeout=120s >/dev/null
   say "bree-egress ready (core at $CORE_URL)"
 }
@@ -110,12 +122,12 @@ BUILDER_PORT=18447
 # Images go to the kind registry, which Substrate's workers reach as localhost:5001.
 builder() {
   need docker kubectl
-  [ -d "$ROOT/builder" ] || die "builder/ is missing (run bin/bootstrap)"
-  local agent="$ROOT/substrate/.dev-agent-layer"
+  [ -d "$(repo_dir builder)" ] || die "the builder repo is missing (run bin/bootstrap)"
+  local agent="$(repo_dir substrate)/.dev-agent-layer"
   [ -s "$agent" ] || die "no agent layer yet: run bin/dev-deploy in substrate/"
   k apply -f "$ROOT/dev/builds.yaml" >/dev/null
   say "build and push bree-builder"
-  docker build -q -t "$REGISTRY/bree-builder:dev" "$ROOT/builder" >/dev/null
+  docker build -q -t "$REGISTRY/bree-builder:dev" "$(repo_dir builder)" >/dev/null
   docker push -q "$REGISTRY/bree-builder:dev" >/dev/null
   local digest
   digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-builder:dev")"
@@ -126,7 +138,7 @@ builder() {
       -e "s|\${CACHE_PREFIX}|zot.bree-system.svc:5000|" \
       -e "s|\${AGENT_LAYER}|$(sed "s|^localhost:$KIND_REGISTRY_PORT|kind-registry:5000|" "$agent")|" \
       -e "s|\${INSECURE}|true|" \
-    "$ROOT/builder/deploy/bree-builder.yaml" | k apply -f - >/dev/null
+    "$(repo_dir builder)/deploy/bree-builder.yaml" | k apply -f - >/dev/null
   k -n bree-system rollout status statefulset/buildkitd --timeout=180s >/dev/null
   k -n bree-system rollout status statefulset/bree-builder --timeout=180s >/dev/null
   # A port-forward stays bound to the replaced pod; its loop in `core` starts a fresh one.
@@ -145,14 +157,27 @@ observability() {
 # LogsQL against VictoriaLogs, one JSON object per line. Examples:
 #   bin/dev logs 'k8s.namespace.name:bree-system error'
 #   bin/dev logs '"ate.actor.name":f-abc123 _time:15m'
+victorialogs_forward() {
+  curl -fs -o /dev/null "http://127.0.0.1:$LOGS_PORT/health" 2>/dev/null && return
+  mkdir -p "$RUN"
+  setsid bash -c "while true; do kubectl --context '$CONTEXT' -n bree-observability port-forward svc/victorialogs $LOGS_PORT:9428 >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
+  echo $! > "$RUN/pf-victorialogs.pid"
+  for _ in $(seq 1 20); do curl -fs -o /dev/null "http://127.0.0.1:$LOGS_PORT/health" 2>/dev/null && break; sleep 0.5; done
+}
+
+# A locally run core writes JSON lines to .dev/run/core.jsonl; this streams them into VictoriaLogs.
+ship_core_logs() {
+  victorialogs_forward
+  touch "$RUN/core.jsonl"
+  local url="http://127.0.0.1:$LOGS_PORT/insert/jsonline?_stream_fields=service&_msg_field=msg&_time_field=time"
+  setsid bash -c "while true; do tail -n0 -F '$RUN/core.jsonl' 2>/dev/null | curl -fsS -X POST -T - -H 'Content-Type: application/stream+json' '$url' >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
+  echo $! > "$RUN/pf-core-logs.pid"
+  say "core logs → VictoriaLogs (service:bree-core)"
+}
+
 logs() {
   local query="${1:?usage: bin/dev logs '<LogsQL query>' [limit]}" limit="${2:-200}"
-  if ! curl -fs -o /dev/null "http://127.0.0.1:$LOGS_PORT/health" 2>/dev/null; then
-    mkdir -p "$RUN"
-    setsid bash -c "while true; do kubectl --context '$CONTEXT' -n bree-observability port-forward svc/victorialogs $LOGS_PORT:9428 >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
-    echo $! > "$RUN/pf-victorialogs.pid"
-    for _ in $(seq 1 20); do curl -fs -o /dev/null "http://127.0.0.1:$LOGS_PORT/health" 2>/dev/null && break; sleep 0.5; done
-  fi
+  victorialogs_forward
   curl -fsS "http://127.0.0.1:$LOGS_PORT/select/logsql/query" --data-urlencode "query=$query" --data-urlencode "limit=$limit"
 }
 
@@ -224,6 +249,7 @@ endpoints: [{addresses: ["$addr"]}]
 YAML
   say "Service core.bree-dev.svc → $addr:$CORE_PORT"
   core_kube_identity
+  ship_core_logs
 }
 
 # The core checks bree-egress's token with a TokenReview, as its own service account.
@@ -265,6 +291,8 @@ case "${1:-}" in
   core) core ;;
   egress) egress ;;
   builder) builder ;;
+  sandbox) sandbox ;;
+  smoke) shift; "$ROOT/dev/smoke.sh" "$@" ;;
   observability) observability ;;
   logs) shift; logs "$@" ;;
   core-down) core_down ;;
@@ -274,5 +302,5 @@ case "${1:-}" in
   kubectl) shift; k "$@" ;;
   ate) shift; kubectl ate --context "$CONTEXT" "$@" ;;
   setup) shift; source_tree; (cd "$SRC" && go run ./cmd/ate-setup "$@") ;;
-  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

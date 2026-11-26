@@ -41,13 +41,22 @@ at the version pinned in `dev/substrate.env`. It is safe to re-run.
 `bin/dev status`, `bin/dev kubectl …` and `bin/dev ate …` target that cluster,
 and `bin/dev down` deletes it.
 
-Every pod's logs, Substrate's included, are collected into VictoriaLogs.
+Every pod's logs, Substrate's included, are collected into VictoriaLogs, and
+so are a locally run core's (`service:bree-core`, shipped by `bin/dev core`).
 Query them with `bin/dev logs '<LogsQL>' [limit]` (one JSON object per line):
-`bin/dev logs '"ate.actor.name":f-abc123 _time:15m'`, or
+`bin/dev logs '"ate.actor.name":f-abc123 _time:15m'`,
+`bin/dev logs 'service:bree-core build_id:<id>'`, or
 `bin/dev logs 'k8s.namespace.name:bree-system error | limit 20'`. Look there first
 when something fails; see [ADR 0015](docs/decisions/0015-observability.md). Substrate's source for the pinned version is
 in `.dev/substrate-<version>/`: read its `docs/` before guessing how
 something works.
+
+`bin/dev up` builds everything a fresh cluster needs, the sandbox image and
+agent layer included. After it, `bin/dev core`, then run the core. With a CLI
+signed in as an instance admin, `bin/dev smoke` checks the environment-build
+path end to end: it builds `dev/demo-app` and asks Bree for a task that reads
+the workspace's seeded database. Run it after changes that touch builds,
+sandboxes or the core's orchestration.
 
 ### Working across repos
 

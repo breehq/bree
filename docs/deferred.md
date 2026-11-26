@@ -19,6 +19,7 @@ branches and pull requests are modeled.
 | **Trial builds.** Every ready build becomes its environment's build for everyone, so only owners build. People need to build their changes without changing the team's environment, and promote a build separately. | Branches and pull requests will shape it. | [0016](decisions/0016-environment-builds.md) |
 | **Per-principal credentials,** such as a person's GitHub token, keyed by the running turn's principal. | The GitHub integration. | [0012](decisions/0012-org-runtime-and-secrets.md) |
 | **A provider besides GitHub for sign-in** (OIDC, email codes). Until then, GitHub is required in practice. | Before anyone outside us installs Bree. | [0011](decisions/0011-people-and-sign-in.md) |
+| **How a production operator gets the setup code.** It's announced on the console, but it carries a secret, so the JSON logs withhold it, and in production the console is JSON. Likely a release command that issues one. | Before the first production install. | [0011](decisions/0011-people-and-sign-in.md), [0015](decisions/0015-observability.md) |
 
 ## Before other organizations build on Bree
 
