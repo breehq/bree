@@ -11,6 +11,8 @@ anything substantial:
 - [docs/vision.md](docs/vision.md): the problem, the customer and the values
 - [docs/architecture.md](docs/architecture.md): the system and its rules
 - [docs/decisions/](docs/decisions/): accepted decisions (ADRs)
+- [docs/deferred.md](docs/deferred.md): what we've put off, and what should
+  make us pick it up
 
 ## Layout: a home repo
 

@@ -34,5 +34,5 @@ An organization has any number of environments. A repository will have any numbe
 - **Readiness is the sum of three things.** An organization is ready for work when its front runtime is ready, it has model access, and at least one of its environments is ready.
 - **Repositories plug in later.** An environment will gain an optional repository, and a repository will have environments. Neither needs the other to exist.
 - **Open:**
-  - Per-environment specs (an image, a devcontainer, setup steps, resources). Today every environment uses the install's sandbox spec.
+  - ~~Per-environment specs (an image, a devcontainer, setup steps, resources).~~ Resolved for `.bree` definitions by [0016](0016-environment-builds.md); other kinds come later.
   - Deleting an environment that tasks still use.

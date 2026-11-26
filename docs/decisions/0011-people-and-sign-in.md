@@ -55,6 +55,6 @@ Otherwise, sign-in stops with "you need an invitation". An install can't be join
 - **Dev sign-in.** Development has a "dev" provider that takes any email. It exists only when dev routes are compiled in, so the flows can be tested without GitHub.
 - **Open:**
   - Until OIDC or email codes ship, GitHub is the only provider a production install can offer, so in practice it's required. That must change before real use.
-  - Creating an organization doesn't yet provision its Substrate atespace, templates and credentials. Agents in a new organization fail loudly until that lands.
+  - ~~Creating an organization doesn't yet provision its Substrate atespace, templates and credentials.~~ Resolved by [0012](0012-org-runtime-and-secrets.md).
   - The manifest flow for the GitHub App, and where the core stores the app's credentials (instance-level secret storage).
   - Removing members, transferring ownership, and recovering an account when its only identity is lost.

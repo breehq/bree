@@ -56,8 +56,11 @@ in [decisions/](decisions/).
                           │  │                  │                 (default deny, TLS intercept)  │
                           │  └── FetchSecret ───┼── bree-egress ◀─┘ credential provider          │
                           │                     └────────────────────────│───────────────────────┘
-                          └── ateapi (gRPC): create / resume / suspend   ▼
-                                                     GitHub, model APIs, package registries, ...
+                          ├── ateapi (gRPC): create / resume / suspend / tag
+                          │                                              ▼
+                          │                          GitHub, model APIs, package registries, ...
+                          └── bree-builder ─▶ BuildKit ─▶ registry (zot) ─▶ workspace images
+                              (sources by content)               (pulled by Substrate's workers)
 ```
 
 The core reaches each session **inbound**, through Substrate's router. A
@@ -196,6 +199,18 @@ port 80 and serves a wakeup probe, which is also its only signal that it was
 woken.
 
 Language: TypeScript on Node 22 for now; see [decision 0007](decisions/0007-runner-in-typescript.md).
+
+### Builder (`bree-builder`)
+
+Builds environments from `.bree/environments/*.yml` definitions
+([ADR 0016](decisions/0016-environment-builds.md)). Only the core calls it,
+with its service-account token. It stores the CLI's uploaded source trees by
+content, per organization, compiles a definition's steps to BuildKit, pushes
+the image to the in-cluster registry and reports the environment's runtime.
+The core then makes the image a template, runs the warm stage in a sandbox
+(services started, warm script run), and suspends and tags it. Workspaces
+fork from that tag, so they start with their services running and their data
+seeded.
 
 ### Harnesses
 
@@ -426,7 +441,10 @@ can resume on runner images older than the core.
   Vertex), or do we pursue a reseller agreement with Anthropic and OpenAI?
 - **Latency.** How long does a warm-resumed Claude Code or Codex session take
   to deliver its first token and its answer on a trivial chat turn? This
-  decides how much more we invest in the harness-only path.
+  decides how much more we invest in the harness-only path. Measured on the
+  dev cluster (2026-11-26): a task's agent makes its first model call about
+  2.2 s after the task is created, forked from a warm tag with its database
+  running.
 - **Atespace per organization.** Does that hold at large numbers of
   organizations, or do we need another way to group them?
 - **Runner language.**
