@@ -110,7 +110,10 @@ storage and resumes onto any free worker.
 **Agents ([ADR 0008](decisions/0008-front-agents-and-task-agents.md)):** a
 **front agent** talks to the people in a conversation and delegates through the
 core. A **task agent** does one task in its **workspace**: the actor holding the
-repository and the application environment.
+repository and the application environment. A workspace is an instance of an
+**environment**, the organization's definition of what a workspace looks like.
+An organization has any number of environments, and each task runs in one
+([ADR 0014](decisions/0014-environments.md)).
 
 **Mapping:** each agent session is one **actor**. Its image and resource class
 come from an **ActorTemplate**, which `bree-substrate` defines. An

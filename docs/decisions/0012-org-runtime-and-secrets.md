@@ -1,6 +1,6 @@
 # 0012: An organization's runtime and secrets
 
-**Status:** Accepted, 2026-11-26. Builds on 0003 (no credentials in the sandbox), 0006 (bree-egress) and 0009 (organizations).
+**Status:** Accepted, 2026-11-26; amended by 0014 (the runtime serves front agents; task agents run in environments). Builds on 0003 (no credentials in the sandbox), 0006 (bree-egress) and 0009 (organizations).
 
 ## Context
 - Creating an organization only writes rows. Its agents can't run: nothing creates its Substrate atespace or actor template, and nothing gives it model access.
