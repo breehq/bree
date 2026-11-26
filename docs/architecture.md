@@ -351,7 +351,9 @@ the start so that the data exists when we need it.
 - **IDs** are UUIDv7, globally unique, so data can move between cells without
   rewriting IDs.
 - **Secrets** use envelope encryption with a data key per organization,
-  wrapped by a KMS.
+  wrapped by a keyring (a local install key first, a KMS later). Only
+  bree-egress can read one back, for injection
+  ([ADR 0012](decisions/0012-org-runtime-and-secrets.md)).
 
 ## Scaling
 
