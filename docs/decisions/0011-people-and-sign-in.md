@@ -18,6 +18,14 @@
 - **Instance admin.** A user who may create organizations on this install.
 - **An organization doesn't need GitHub.** Connecting GitHub, Slack or Linear is a later and separate step (a connection, ADR 0009).
 
+**Providers, in order:**
+1. **GitHub:** built.
+2. **Generic OIDC:** Google, Okta, Entra and Slack through one provider type. Planned, not yet built.
+3. **Email one-time codes:** the fallback for people without an identity provider. The install needs a way to send email. Optional per install.
+4. **Passkeys:** maybe later, as a second factor or a primary sign-in that recovers through email.
+
+**No passwords.** Bree never stores passwords. A password table invites brute force, credential stuffing and breach disclosure, and it needs reset, lockout and MFA flows of its own. Companies on SSO would turn passwords off anyway. Email codes reach the same people without a stored secret.
+
 **Signing up is closed by default.** A new person gets a user only when one of these is true:
 - they present the install's **setup code**, which makes them an instance admin; or
 - one of their verified emails has a pending **invitation**.
@@ -46,6 +54,7 @@ Otherwise, sign-in stops with "you need an invitation". An install can't be join
 - **Self-hosted GitHub sign-in.** Each install needs its own GitHub App (or OAuth app) credentials. GitHub's app-manifest flow can create the app from one URL the CLI opens. Until that exists, the credentials come from configuration.
 - **Dev sign-in.** Development has a "dev" provider that takes any email. It exists only when dev routes are compiled in, so the flows can be tested without GitHub.
 - **Open:**
+  - Until OIDC or email codes ship, GitHub is the only provider a production install can offer, so in practice it's required. That must change before real use.
   - Creating an organization doesn't yet provision its Substrate atespace, templates and credentials. Agents in a new organization fail loudly until that lands.
   - The manifest flow for the GitHub App, and where the core stores the app's credentials (instance-level secret storage).
   - Removing members, transferring ownership, and recovering an account when its only identity is lost.
