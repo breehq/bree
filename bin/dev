@@ -8,6 +8,8 @@
 #   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
 #   bin/dev secret   paste a dev secret without echoing it (e.g. secret claude-oauth-token)
 #   bin/dev egress   build bree-egress and deploy it to the cluster
+#   bin/dev observability  deploy log collection and VictoriaLogs (ADR 0015)
+#   bin/dev logs     query the cluster's logs: bin/dev logs '<LogsQL>' [limit]
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
 #   bin/dev core-down  stop the port-forwards
 set -euo pipefail
@@ -49,6 +51,7 @@ up() {
   ipv4_only_dns
   egress_no_cross_sni_resumption
   egress
+  observability
   say "install kubectl-ate into $GOBIN"
   (cd "$SRC" && go install ./cmd/kubectl-ate)
   status
@@ -96,6 +99,30 @@ egress() {
     "$ROOT/egress/deploy/bree-egress.yaml" | k apply -f - >/dev/null
   k -n bree-system rollout status deployment/bree-egress --timeout=120s >/dev/null
   say "bree-egress ready (core at $CORE_URL)"
+}
+
+LOGS_PORT=19428
+
+observability() {
+  need kubectl
+  k apply -f "$ROOT/dev/observability/stack.yaml" >/dev/null
+  k -n bree-observability rollout status statefulset/victorialogs --timeout=180s >/dev/null
+  k -n bree-observability rollout status daemonset/otel-collector --timeout=180s >/dev/null
+  say "logs: every pod's, in VictoriaLogs (query with bin/dev logs '<LogsQL>')"
+}
+
+# LogsQL against VictoriaLogs, one JSON object per line. Examples:
+#   bin/dev logs 'k8s.namespace.name:bree-system error'
+#   bin/dev logs '"ate.actor.name":f-abc123 _time:15m'
+logs() {
+  local query="${1:?usage: bin/dev logs '<LogsQL query>' [limit]}" limit="${2:-200}"
+  if ! curl -fs -o /dev/null "http://127.0.0.1:$LOGS_PORT/health" 2>/dev/null; then
+    mkdir -p "$RUN"
+    setsid bash -c "while true; do kubectl --context '$CONTEXT' -n bree-observability port-forward svc/victorialogs $LOGS_PORT:9428 >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
+    echo $! > "$RUN/pf-victorialogs.pid"
+    for _ in $(seq 1 20); do curl -fs -o /dev/null "http://127.0.0.1:$LOGS_PORT/health" 2>/dev/null && break; sleep 0.5; done
+  fi
+  curl -fsS "http://127.0.0.1:$LOGS_PORT/select/logsql/query" --data-urlencode "query=$query" --data-urlencode "limit=$limit"
 }
 
 put_secret() {
@@ -201,6 +228,8 @@ case "${1:-}" in
   secret) shift; put_secret "$@" ;;
   core) core ;;
   egress) egress ;;
+  observability) observability ;;
+  logs) shift; logs "$@" ;;
   core-down) core_down ;;
   egress-fix) egress_no_cross_sni_resumption ;;
   down) down ;;

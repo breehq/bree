@@ -1,0 +1,139 @@
+# Observability for the dev cluster (ADR 0015): the OpenTelemetry Collector reads
+# every pod's logs, parses JSON lines into fields, adds Kubernetes metadata, and
+# ships them to VictoriaLogs. Query with: bin/dev logs '<LogsQL>'.
+apiVersion: v1
+kind: Namespace
+metadata: {name: bree-observability}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: victorialogs, namespace: bree-observability}
+spec:
+  serviceName: victorialogs
+  replicas: 1
+  selector: {matchLabels: {app: victorialogs}}
+  template:
+    metadata: {labels: {app: victorialogs}}
+    spec:
+      containers:
+      - name: victorialogs
+        image: victoriametrics/victoria-logs:v1.54.0
+        args: ["-storageDataPath=/data", "-retentionPeriod=14d", "-httpListenAddr=:9428"]
+        ports: [{containerPort: 9428}]
+        readinessProbe:
+          httpGet: {path: /health, port: 9428}
+        volumeMounts: [{name: data, mountPath: /data}]
+  volumeClaimTemplates:
+  - metadata: {name: data}
+    spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 20Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: victorialogs, namespace: bree-observability}
+spec:
+  selector: {app: victorialogs}
+  ports: [{port: 9428, targetPort: 9428}]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: otel-collector, namespace: bree-observability}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: bree-otel-collector}
+rules:
+- apiGroups: [""]
+  resources: [pods, namespaces, nodes]
+  verbs: [get, list, watch]
+- apiGroups: [apps]
+  resources: [replicasets, deployments, statefulsets, daemonsets]
+  verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: bree-otel-collector}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: bree-otel-collector}
+subjects: [{kind: ServiceAccount, name: otel-collector, namespace: bree-observability}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: otel-collector, namespace: bree-observability}
+data:
+  config.yaml: |
+    receivers:
+      filelog:
+        include: [/var/log/pods/*/*/*.log]
+        # Ourselves, and Substrate's own collector, whose debug exporter echoes every record.
+        exclude: [/var/log/pods/bree-observability_*/*/*.log, /var/log/pods/otel-system_*/*/*.log]
+        start_at: end
+        include_file_path: true
+        operators:
+          - type: container
+          # Most components log JSON lines; keep their fields queryable.
+          - type: json_parser
+            if: 'body matches "^\\s*\\{"'
+            parse_to: attributes
+            on_error: send_quiet
+          - type: move
+            if: 'attributes.msg != nil'
+            from: attributes.msg
+            to: body
+          - type: move
+            if: 'attributes.message != nil'
+            from: attributes.message
+            to: body
+      otlp:
+        protocols:
+          http: {endpoint: 0.0.0.0:4318}
+    processors:
+      k8sattributes:
+        extract:
+          metadata: [k8s.namespace.name, k8s.pod.name, k8s.container.name, k8s.node.name, k8s.deployment.name, k8s.statefulset.name, k8s.daemonset.name]
+        pod_association:
+          - sources: [{from: resource_attribute, name: k8s.pod.uid}]
+      batch: {send_batch_size: 1000, timeout: 2s}
+    exporters:
+      otlphttp/victorialogs:
+        logs_endpoint: http://victorialogs.bree-observability.svc:9428/insert/opentelemetry/v1/logs
+        headers:
+          VL-Stream-Fields: k8s.namespace.name,k8s.container.name
+    service:
+      pipelines:
+        logs:
+          receivers: [filelog, otlp]
+          processors: [k8sattributes, batch]
+          exporters: [otlphttp/victorialogs]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: otel-collector, namespace: bree-observability}
+spec:
+  selector: {matchLabels: {app: otel-collector}}
+  template:
+    metadata: {labels: {app: otel-collector}}
+    spec:
+      serviceAccountName: otel-collector
+      containers:
+      - name: otel-collector
+        image: otel/opentelemetry-collector-contrib:0.166.0
+        args: ["--config=/etc/otel/config.yaml"]
+        env:
+        - name: K8S_NODE_NAME
+          valueFrom: {fieldRef: {fieldPath: spec.nodeName}}
+        ports: [{containerPort: 4318}]
+        securityContext: {runAsUser: 0}
+        volumeMounts:
+        - {name: config, mountPath: /etc/otel}
+        - {name: pods, mountPath: /var/log/pods, readOnly: true}
+      volumes:
+      - name: config
+        configMap: {name: otel-collector}
+      - name: pods
+        hostPath: {path: /var/log/pods}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: otel-collector, namespace: bree-observability}
+spec:
+  selector: {app: otel-collector}
+  ports: [{name: otlp-http, port: 4318, targetPort: 4318}]

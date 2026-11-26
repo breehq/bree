@@ -35,7 +35,13 @@ into a gitignored directory here:
 `bin/dev up` creates a kind cluster (`kind-bree-dev`) running Agent Substrate,
 at the version pinned in `dev/substrate.env`. It is safe to re-run.
 `bin/dev status`, `bin/dev kubectl …` and `bin/dev ate …` target that cluster,
-and `bin/dev down` deletes it. Substrate's source for the pinned version is
+and `bin/dev down` deletes it.
+
+Every pod's logs, Substrate's included, are collected into VictoriaLogs.
+Query them with `bin/dev logs '<LogsQL>' [limit]` (one JSON object per line):
+`bin/dev logs '"ate.actor.name":f-abc123 _time:15m'`, or
+`bin/dev logs 'k8s.namespace.name:bree-system error | limit 20'`. Look there first
+when something fails; see [ADR 0015](docs/decisions/0015-observability.md). Substrate's source for the pinned version is
 in `.dev/substrate-<version>/`: read its `docs/` before guessing how
 something works.
 
