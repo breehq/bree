@@ -47,7 +47,7 @@
 
 ### The engine
 - **Builds compile to BuildKit.** Bree's own step graph, parsed from `.bree/`, compiles to BuildKit's LLB. BuildKit provides content-keyed execution, merges and diffs of layers, OCI images, and a cache it can export to a registry. Parents are passed to a step through a content-keyed copy (spike 0005).
-- **`bree-builder` is the only client.** It's a Go service in its own repository (`bree-builder`), and it also holds the `.bree` parser, which the CLI uses to validate definitions locally. No tenant reaches a BuildKit daemon or chooses a frontend.
+- **`bree-builder` is the only client.** It's a Go service in its own repository (`bree-builder`), and it holds the one `.bree` parser. The CLI validates definitions through the API, which asks the builder, so there's a single parser and the CLI stays thin. No tenant reaches a BuildKit daemon or chooses a frontend.
 - **Each organization has its own BuildKit daemon,** kept warm on its own disk and started from the registry cache when it's new. BuildKit has no notion of tenants. Daemons run rootless where nodes allow it, on nodes set aside for builds.
 - **The core orchestrates and the builder executes.** The core records builds and their steps, asks the builder to run them, and owns everything on Substrate. The builder never calls Substrate.
 

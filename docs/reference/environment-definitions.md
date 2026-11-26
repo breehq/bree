@@ -130,7 +130,7 @@ Definitions never contain secrets, and steps never receive them. A step that nee
 
 ## Validation
 
-`bree environments validate` checks definitions locally with the same parser the builder uses. It reports:
+`bree environments validate` sends the definitions in `.bree/environments/` to the API, which checks them with the builder's parser, the same one builds use. It reports:
 - unknown fields;
 - a `base` that isn't pinned by digest;
 - missing or cyclic `needs`;
