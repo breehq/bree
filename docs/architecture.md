@@ -255,7 +255,9 @@ agreement with a vendor.
 
 A human can belong to several organizations, so the human's identity is global
 and memberships are per organization. That global identity is one of the few
-tables that isn't scoped to an organization.
+tables that isn't scoped to an organization. People sign in through pluggable
+providers (GitHub first, OIDC next), and signup is closed: a setup code or an
+invitation ([ADR 0011](decisions/0011-people-and-sign-in.md)).
 
 ### Turns carry the principal
 
