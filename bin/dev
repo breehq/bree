@@ -109,10 +109,14 @@ egress() {
   docker push -q "$REGISTRY/bree-egress:dev" >/dev/null
   local digest
   digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-egress:dev")"
-  sed -e "s|\${IMAGE}|$REGISTRY/bree-egress@${digest##*@}|" -e "s|\${CORE_URL}|$CORE_URL|" \
-    "$(repo_dir egress)/deploy/bree-egress.yaml" | k apply -f - >/dev/null
+  # The image holds both bree-egress and bree-gitgw, the git gateway (ADR 0017).
+  for d in bree-egress bree-gitgw; do
+    sed -e "s|\${IMAGE}|$REGISTRY/bree-egress@${digest##*@}|" -e "s|\${CORE_URL}|$CORE_URL|" \
+      "$(repo_dir egress)/deploy/$d.yaml" | k apply -f - >/dev/null
+  done
   k -n bree-system rollout status deployment/bree-egress --timeout=120s >/dev/null
-  say "bree-egress ready (core at $CORE_URL)"
+  k -n bree-system rollout status deployment/bree-gitgw --timeout=120s >/dev/null
+  say "bree-egress and bree-gitgw ready (core at $CORE_URL)"
 }
 
 LOGS_PORT=19428

@@ -1,6 +1,6 @@
 # 0017: Git providers: identity, credentials and sources
 
-**Status:** Proposed, 2026-11-27. Builds on 0011 (people and sign-in), 0012 (secrets), 0014 (environments) and 0016 (environment builds).
+**Status:** Accepted, 2026-11-27. Builds on 0011 (people and sign-in), 0012 (secrets), 0014 (environments) and 0016 (environment builds).
 
 ## Context
 - Real development work means repositories: building an environment from a branch, a workspace that holds the code, and pushes and pull requests that people can review.
@@ -49,12 +49,12 @@
 ### Workspaces and pushes: through a git gateway
 - A workspace's `origin` is Bree's **git gateway**, not the provider. The gateway serves git's smart HTTP protocol, and nothing else, for the task's repository:
   - It authenticates the actor with the actor JWT Substrate injects, as the tool gateway does.
-  - It asks the core, per request, for the task's repository, the acting principal and a credential for that repository.
-  - On a push, it reads the ref updates and allows only branches under `bree/`. It refuses deletes and force-pushes to branches Bree didn't create.
+  - It asks the core, per request (`/internal/v0/git/authorize`), proving itself with its service-account token. The core decides everything: the actor must be a task agent whose task works in that repository. A fetch gets a read-only token for that repository alone. A push gets the running turn's principal's credential: their linked token, or Bree's app token narrowed to the repository for her own turns. The gateway holds no credential beyond the request, and reports each push's result to the audit log.
+  - On a push, it reads the ref updates and the core checks them against the repository's push rule: branch patterns an owner sets (`bree git repos set --push-branches`), `bree/*` by default and `*` for any branch. Tags and deletes are refused.
   - It forwards to the provider with the credential, and audits every push with its principal.
-- At task start the workspace checks out the task's ref through the gateway. The image already holds the commit it was built from, so this is a small fetch.
-- **API actions go through MCP tools only**: opening a pull request, commenting, reading checks. Providers' API hosts stay closed to sandboxes.
-- The gateway is Go, beside bree-egress: in the data path, streaming, and with no state of its own.
+- At task start the workspace checks out the task's ref through the gateway, at the commit its environment was built from. The egress gateway injects the actor's JWT on requests to the git gateway, so git in the sandbox holds only a placeholder header.
+- **API actions go through MCP tools only**: opening a pull request (`open_pull_request`, built), commenting, reading checks. Providers' API hosts stay closed to sandboxes.
+- The gateway is Go, `bree-gitgw`, a second binary in the egress repo: in the data path, streaming, and with no state of its own.
 
 ### Webhooks: a listener of their own
 - Webhooks arrive on their own server and port, which serves only `POST /webhooks/<provider>`. It's the only part of the core meant to face the internet, so exposing it exposes nothing else.
@@ -69,6 +69,5 @@
 - Every push is attributable and auditable, and scoped to one repository and Bree's branches, whatever the credential could reach.
 - Adding a provider means a module, its connect and link flows, and its webhook adapter. Nothing else changes.
 - **Open:**
-  - Whether organizations can change the branch rule (a prefix, or protected branches only).
   - Commit signing.
   - Self-hosted providers (GitHub Enterprise Server, self-managed GitLab): the host is already part of a repository, but connecting to one isn't designed yet.

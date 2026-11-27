@@ -234,8 +234,11 @@ Destinations:
    **actor JWT**, a token that Substrate mints for the specific actor and the
    egress gateway injects. So the core knows which session is calling, and
    the sandbox holds no secret.
-2. **Everything else:** `git` over HTTPS, package registries, model APIs.
-   These go to hosts allowed by policy, with credentials injected.
+2. **Git:** through Bree's git gateway, `bree-gitgw` ([ADR 0017](decisions/0017-git-providers.md)).
+   A workspace's `origin` is the gateway, which asks the core per request and
+   pushes as the turn's principal, at the branches the repository allows.
+3. **Everything else:** package registries, model APIs. These go to hosts
+   allowed by policy, with credentials injected.
 
 **`bree-egress` is Substrate's credential provider.** When a rule needs a
 credential, Substrate's gateway calls a credential provider over mTLS
@@ -412,7 +415,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `benjaminwood/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
 | `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
 | `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
-| `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor and the current turn to a principal, then to a credential |
+| `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor and the current turn to a principal, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
 | `benjaminwood/bree-builder` | `builder/` | Builds environments from `.bree/` definitions with BuildKit ([ADR 0016](decisions/0016-environment-builds.md)) |
 | `benjaminwood/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 
