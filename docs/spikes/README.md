@@ -11,6 +11,7 @@ Experiments that answer one question each, with their numbers. Numbered, never r
 | [0005](0005-buildkit-environment-builds.md) | Can an environment, a DAG of steps with declared inputs, compile to BuildKit and cache the way we want? |
 | [0006](0006-warm-postgres.md) | Can a workspace start from a Substrate snapshot with PostgreSQL running and seeded, and how fast? |
 | [0007](0007-content-addressed-upload.md) | What does it cost to upload local files by content, sending only what the server lacks? |
+| [0008](0008-service-containers.md) | Can a service run as a sibling container from its own unmodified image, and survive snapshots and forks? |
 
 ## Open performance questions
 
