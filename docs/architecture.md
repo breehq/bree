@@ -233,7 +233,9 @@ Destinations:
    a tool, it should be one. The gateway authenticates the caller with an
    **actor JWT**, a token that Substrate mints for the specific actor and the
    egress gateway injects. So the core knows which session is calling, and
-   the sandbox holds no secret.
+   the sandbox holds no secret. It serves Bree's own tools and, later, other MCP
+   servers' tools through a proxy, all under one policy and audit
+   ([ADR 0018](decisions/0018-mcp.md)).
 2. **Git:** through Bree's git gateway, `bree-gitgw` ([ADR 0017](decisions/0017-git-providers.md)).
    A workspace's `origin` is the gateway, which asks the core per request and
    pushes as the turn's principal, at the branches the repository allows.

@@ -14,12 +14,20 @@ branches and pull requests are modeled.
 
 | What | Why it waits | Details |
 |---|---|---|
-| **The full source in a workspace.** A workspace has only the warm stage's declared inputs, so a task agent can't see the code. | How the source arrives (a checkout of a ref, or the uploaded tree) depends on the repository model. | [0016](decisions/0016-environment-builds.md) |
-| **Repositories, and building from git refs.** An environment knows nothing about the repository and path it's built from; builds come only from local uploads. | The GitHub integration. | [0014](decisions/0014-environments.md), [0016](decisions/0016-environment-builds.md) |
+| **Commits by Bree herself.** Her own turns can push with her app, but have no commit identity yet (the app's bot account's noreply address), so git refuses their commits. | The first scheduled or self-started work. | [0017](decisions/0017-git-providers.md) |
+| **Losing access.** When an app is uninstalled or loses a repository, the webhook is verified and logged, but connections and repositories aren't updated. | Before anyone but us connects an installation. | [0017](decisions/0017-git-providers.md) |
+| **Building on push,** so a branch's environment is warm before anyone asks, with results as checks. | After pull requests from tasks are in use. | [0017](decisions/0017-git-providers.md) |
 | **Trial builds.** Every ready build becomes its environment's build for everyone, so only owners build. People need to build their changes without changing the team's environment, and promote a build separately. | Branches and pull requests will shape it. | [0016](decisions/0016-environment-builds.md) |
-| **Per-principal credentials,** such as a person's GitHub token, keyed by the running turn's principal. | The GitHub integration. | [0012](decisions/0012-org-runtime-and-secrets.md) |
+| **Dev sign-in** lets anyone who reaches a dev core claim any email, the instance admin's included. It must never be enabled in production. | Dev only. | [0011](decisions/0011-people-and-sign-in.md) |
 | **A provider besides GitHub for sign-in** (OIDC, email codes). Until then, GitHub is required in practice. | Before anyone outside us installs Bree. | [0011](decisions/0011-people-and-sign-in.md) |
 | **How a production operator gets the setup code.** It's announced on the console, but it carries a secret, so the JSON logs withhold it, and in production the console is JSON. Likely a release command that issues one. | Before the first production install. | [0011](decisions/0011-people-and-sign-in.md), [0015](decisions/0015-observability.md) |
+
+## MCP
+
+| What | Why it waits | Details |
+|---|---|---|
+| **Other MCP servers, through the core's proxy,** offered to front agents, task agents or both, with credentials injected by the core. | The first server a team wants. | [0018](decisions/0018-mcp.md) |
+| **Organizations' tool policy:** allowing or denying tools by agent kind, environment, repository or role, and approval in the conversation before a call. `Bree.Tools.Policy` allows everything until then. | With the proxy. | [0018](decisions/0018-mcp.md) |
 
 ## Before other organizations build on Bree
 
