@@ -6,14 +6,16 @@ Researched 2026-11-15. Probed locally with Claude Code 2.1.325 and codex-cli 0.1
 
 | | Claude Code | Codex |
 |---|---|---|
-| Package | `@agentclientprotocol/claude-agent-acp` (0.107.0) | `@agentclientprotocol/codex-acp` (2.6.0) |
-| Runtime | TypeScript, Node 22+. Built on `@anthropic-ai/claude-agent-sdk`, which runs the `claude` CLI | TypeScript. Runs `codex app-server` and translates to ACP. Bundles `@openai/codex ^0.166` |
+| Package | `@agentclientprotocol/claude-agent-acp` (0.113.0) | `@agentclientprotocol/codex-acp` (2.12.1) |
+| Runtime | TypeScript, Node 22+. Built on `@anthropic-ai/claude-agent-sdk`, which runs the `claude` CLI | TypeScript. Runs `codex app-server` and translates to ACP. Bundles `@openai/codex ^0.172` |
 | Binary | `claude-agent-acp` (stdio) | `codex-acp` (stdio) |
-| Resume | `loadSession: true` (also `session/resume`, `session/fork`) | `loadSession: true` (maps to `thread/resume`) |
+| Resume | ACP v2 `session/resume` | ACP v2 `session/resume` (maps to `thread/resume`) |
 | State on disk | `$CLAUDE_CONFIG_DIR/projects/<encoded cwd>/`. The cwd must match on load | `$CODEX_HOME/sessions/…/rollout-*.jsonl` plus SQLite state |
 | Replaces | `@zed-industries/claude-code-acp` (deprecated) | `zed-industries/codex-acp`, the archived Rust version |
 
 Both adapters run on Node, so Node is in every sandbox image.
+
+**ACP v2 (Preview), checked 2026-11-27.** Both adapters serve v2 next to v1, chosen by `initialize`'s `protocolVersion`. A `session/prompt` sent while work runs steers it in both: claude-agent-acp hands it to Claude Code at once (priority "now"), and codex-acp injects it into the running turn with `turn/steer`; Codex holds commands and prompts during a review or compaction for the next turn. Both answer the prompt with its `messageId` when the agent takes it in, before the work it starts.
 
 ## Credentials: placeholders and injection
 

@@ -82,18 +82,20 @@ component that holds credentials.
 - **Conversations and routing.** A conversation is a thread on a surface. The
   router decides, in code, whether a message starts a session, continues one,
   answers an approval or should be ignored.
-- **Turn coordinator.** Each session processes one turn at a time. It decides,
-  in code, what happens to messages that arrive while a turn is running: queue
-  them, steer the current turn if the harness supports it, or cancel on an
-  explicit stop. This is the core of the multiplayer behavior and it is not
-  left to the model.
+- **Agent coordinator.** One per agent session. It sends each message to the
+  harness as it arrives, even while the agent works: the agent takes it into
+  the work in progress or holds it for the next round (ACP v2). It tracks
+  **runs**, the agent's work from leaving idle until idle again, attributes
+  each message to its sender, and tells everyone waiting when a run ends
+  ([ADR 0020](decisions/0020-acp-bridge-runs-direct-tasks.md)). This is the
+  core of the multiplayer behavior and it is not left to the model.
 - **Session orchestrator.** Creates, resumes, suspends and destroys agent
   sessions on the substrate. It is the only code that talks to the substrate's
   API.
 - **Tool gateway.** An MCP server that agents call for structured actions such
   as posting to Slack, updating Linear or commenting on a PR. Every call is
-  checked against policy, run as the turn's principal with credentials that
-  the core injects, and audited.
+  checked against policy, run as the person the agent acts for with
+  credentials that the core injects, and audited.
 - **Policy and approvals.** These evaluate each action against the
   organization's policy and the current intent. The outcome is `allow`,
   `require approval` or `deny`. An approval is requested from the right human
@@ -139,12 +141,12 @@ delete actors.
 
 What the platform gives us, and what it means for the design:
 
-- **Suspension is explicit.** Nothing suspends on idle. The turn coordinator
-  suspends a session when its turn ends, or after a short grace period so
-  that quick follow-ups find it warm.
+- **Suspension is explicit.** Nothing suspends on idle. The agent coordinator
+  suspends a session once it has nothing in flight, after a short grace
+  period so that quick follow-ups find it warm.
 - **A request resumes a suspended actor.** Traffic sent through Substrate's
   router wakes a suspended actor and is delivered once it is running. So the
-  core doesn't need to resume a session before sending it a turn.
+  core doesn't need to resume a session before sending it a message.
 - **Resume fidelity.** By default a snapshot includes memory: the process
   tree, RAM and the file system. A resume can land on a different worker. A
   memory restore needs a worker with a compatible runtime and CPU, otherwise
@@ -181,9 +183,11 @@ A small server inside each actor, and the actor's entry point. It:
   gateway blocks outbound WebSocket, and inbound traffic is what wakes a
   suspended actor. The router only admits callers it has been told to trust,
   and the runner also checks a session token that the core presents;
-- starts the chosen harness through its ACP adapter and relays turns,
-  streamed output, cancellations and permission requests between the core
-  and the harness;
+- bridges ACP v2 between the core and the harness: it starts the chosen
+  harness through its ACP adapter and owns the ACP session's lifecycle,
+  forwards any JSON-RPC message the core sends, and logs everything on the
+  wire for the core to read. A new ACP feature needs no change to the runner
+  ([ADR 0020](decisions/0020-acp-bridge-runs-direct-tasks.md));
 - configures the harness: its MCP connection to the core's tool gateway, a
   placeholder model credential, and trust for the egress gateway's CA;
 - answers Substrate's wake probe, and after every resume re-checks the
@@ -194,10 +198,10 @@ A small server inside each actor, and the actor's entry point. It:
   cleanly.
 
 **The protocol assumes connections break.** The router caps how long a
-stream can last, and a suspend breaks open connections. So a turn is
-*submitted* with one request. Its output is an **append-only event log**
-inside the runner, which the core *reads* with a cursor and resumes after
-any disconnect. No state lives only in a connection. The runner listens on
+stream can last, and a suspend breaks open connections. So a message is
+*submitted* with one request, and every answer, update and request from the
+harness goes to an **append-only log** inside the runner, which the core
+*reads* with a cursor and resumes after any disconnect. No state lives only in a connection. The runner listens on
 port 80 and serves a wakeup probe, which is also its only signal that it was
 woken.
 
@@ -241,7 +245,7 @@ Destinations:
    ([ADR 0018](decisions/0018-mcp.md)).
 2. **Git:** through Bree's git gateway, `bree-gitgw` ([ADR 0017](decisions/0017-git-providers.md)).
    A workspace's `origin` is the gateway, which asks the core per request and
-   pushes as the turn's principal, at the branches the repository allows.
+   pushes as the person the agent acts for, at the branches the repository allows.
 3. **Everything else:** package registries, model APIs. These go to hosts
    allowed by policy, with credentials injected.
 
@@ -249,11 +253,11 @@ Destinations:
 credential, Substrate's gateway calls a credential provider over mTLS
 (`CredentialProvider.FetchSecret`), passing the identity of the actor it
 verified. `bree-egress` serves the `ate-secret://bree.bot/...` URIs. It maps
-the actor to its session and the session's current turn principal, asks the
+the actor to its session and the person it acts for, asks the
 core for that principal's credential for the target, and fails closed on any
 doubt. The credential URI in a policy names a *role* (for example
-`ate-secret://bree.bot/github/turn-principal`), not a stored secret. That is
-how the identity in use follows the turn without changing the policy.
+`ate-secret://bree.bot/github/acting-principal`), not a stored secret. That is
+how the identity in use follows the work without changing the policy.
 
 The **core writes each actor's `EgressPolicy`** from the organization's policy
 and the session's intent. Allowlists live in the core, and Substrate enforces
@@ -294,11 +298,13 @@ providers (GitHub first, then OIDC and email codes; never passwords), and
 signup is closed: a setup code or an
 invitation ([ADR 0011](decisions/0011-people-and-sign-in.md)).
 
-### Turns carry the principal
+### Messages carry the principal
 
-Each turn has exactly one **principal**: the member whose message started it,
-or Bree for autonomous work. Tool calls and egress during the turn act as that
-principal. What the agent may do is the intersection of:
+Each message has exactly one **principal**: the member who sent it, or Bree
+for autonomous work. An agent acts for the sender of the latest message it
+took in: tool calls, egress and commits act as that principal, and steering an
+agent makes you the one it acts for. A person's own agent, using their CLI or
+token, is that person to Bree. What the agent may do is the intersection of:
 
 - what the principal may do on the target system,
 - what the organization's policy allows Bree to do for that principal, and

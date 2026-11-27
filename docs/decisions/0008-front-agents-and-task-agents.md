@@ -1,6 +1,6 @@
 # 0008: Front agents talk; task agents work in workspaces
 
-**Status:** Accepted, 2026-11-23. Changes the session-to-actor mapping in the architecture doc.
+**Status:** Accepted, 2026-11-23. Changes the session-to-actor mapping in the architecture doc. Amended by 0019 (continuing tasks) and 0020 (messages and runs replace turns; tasks can be started directly).
 
 ## Context
 - One agent session is one actor, and it runs one turn at a time. A coding turn can run for tens of minutes. While it runs, a message in the same thread waits, and Bree goes quiet in Slack. That breaks her main promise: be responsive to humans.

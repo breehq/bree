@@ -17,6 +17,8 @@ branches and pull requests are modeled.
 | **Commits by Bree herself.** Her own turns can push with her app, but have no commit identity yet (the app's bot account's noreply address), so git refuses their commits. | The first scheduled or self-started work. | [0017](decisions/0017-git-providers.md) |
 | **Losing access.** When an app is uninstalled or loses a repository, the webhook is verified and logged, but connections and repositories aren't updated. | Before anyone but us connects an installation. | [0017](decisions/0017-git-providers.md) |
 | **Building on push,** so a branch's environment is warm before anyone asks, with results as checks. | After pull requests from tasks are in use. | [0017](decisions/0017-git-providers.md) |
+| **Closing a run that never ends.** A message the agent takes in after reporting idle for the work it answered would open a run that never closes. Adapters answer at insertion, before the work, so it doesn't happen today. | When it's seen. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
+| **Narrower tokens for a person's own agent:** task scopes only, short-lived. | With the user-facing MCP server. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
 | **Pull requests from forks.** A task can't start on one; Bree works only on its repository's own branches. | Until a team asks; it needs a push target Bree may not have. | [0019](decisions/0019-tasks-repositories-environments.md) |
 | **Re-creating a task whose snapshot is gone.** Its workspace could be cloned again at its branch, but its session would be lost. | Snapshots aren't collected yet. | [0019](decisions/0019-tasks-repositories-environments.md) |
 | **Who may see a task from another conversation** beyond being able to read its repository. | Information-flow labels. | [0019](decisions/0019-tasks-repositories-environments.md) |
@@ -30,6 +32,7 @@ branches and pull requests are modeled.
 | What | Why it waits | Details |
 |---|---|---|
 | **Other MCP servers, through the core's proxy,** offered to front agents, task agents or both, with credentials injected by the core. | The first server a team wants. | [0018](decisions/0018-mcp.md) |
+| **A user-facing MCP server** offering the task functions (start, list, steer, stop, follow) to people's own agents, authenticated as the person. The CLI does this until then. | After the CLI flow has been used for a while. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
 | **Organizations' tool policy:** allowing or denying tools by agent kind, environment, repository or role, and approval in the conversation before a call. `Bree.Tools.Policy` allows everything until then. | With the proxy. | [0018](decisions/0018-mcp.md) |
 
 ## Before other organizations build on Bree

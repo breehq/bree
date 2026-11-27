@@ -71,13 +71,25 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   if [ -n "$t" ]; then
     task="$(jq -r .id <<<"$t")"
     s="$(b tasks show "$task" | jq -c .task)"
-    if [ "$(jq -r .status <<<"$s")" = idle ] && [ "$(jq -r .turns <<<"$s")" -ge 1 ]; then
+    if [ "$(jq -r .status <<<"$s")" = idle ] && [ "$(jq -r .runs <<<"$s")" -ge 1 ]; then
       out="$(jq -r .latest_output <<<"$s")"
       grep -q 50000 <<<"$out" || die "the task didn't find 50000 widgets. It said: $out"
-      step "done: the task's workspace had 50000 widgets (task $task)"
-      exit 0
+      step "the task's workspace had 50000 widgets (task $task)"
+      break 2
     fi
   fi
   sleep 3
 done
-die "no finished task after 10 minutes (conversation $conv${task:+, task $task})"
+[ -n "${out:-}" ] || die "no finished task after 10 minutes (conversation $conv${task:+, task $task})"
+
+step "steer the task directly, then start one without a conversation"
+b tasks say "$task" "Now run exactly: psql -h 127.0.0.1 -U postgres -d demo -tAc \"select count(*) * 2 from widgets\" and report the number it prints." >/dev/null \
+  || die "steering task $task failed"
+s="$(b tasks show "$task" | jq -c .task)"
+grep -q 100000 <<<"$(jq -r .latest_output <<<"$s")" || die "the steered task didn't report 100000. It said: $(jq -r .latest_output <<<"$s")"
+
+direct="$(b tasks start "$REPO" --new --title "smoke direct" "$(sed 's/^Start a new task in the repository [^.]*\. In it, run/Run/' <<<"$msg")" | jq -r 'select(.event == "started") | .task.id')"
+[ -n "$direct" ] || die "no task was started directly"
+s="$(b tasks show "$direct" | jq -c .task)"
+grep -q 50000 <<<"$(jq -r .latest_output <<<"$s")" || die "the direct task didn't find 50000 widgets. It said: $(jq -r .latest_output <<<"$s")"
+step "done: a task steered directly and one started directly (tasks $task, $direct)"

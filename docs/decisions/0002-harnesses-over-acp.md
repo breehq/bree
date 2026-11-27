@@ -1,6 +1,6 @@
 # 0002: Claude Code and Codex over ACP, at parity
 
-**Status:** Accepted, 2026-11-15
+**Status:** Accepted, 2026-11-15. Amended by 0020: the runner speaks ACP v2 and bridges it to the core.
 
 ## Context
 Teams already use Claude Code and Codex, and members want their own subscriptions to work. We aren't sure whether we'll eventually want a harness of our own.

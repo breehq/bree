@@ -38,9 +38,11 @@ source_tree() {
 cluster_exists() { (cd "$SRC" && hack/kind.sh get clusters 2>/dev/null) | grep -qx "$KIND_CLUSTER_NAME"; }
 
 # The sandbox image, the install's sandbox spec and the agent layer the builder adds to images.
+# The builder names the agent layer by digest, so a running builder is redeployed with the new one.
 sandbox() {
   say "sandbox image and agent layer"
   KUBE_CONTEXT="$CONTEXT" "$(repo_dir substrate)/bin/dev-deploy"
+  if k -n bree-system get statefulset/bree-builder >/dev/null 2>&1; then builder; fi
 }
 
 up() {
