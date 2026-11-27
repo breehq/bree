@@ -55,8 +55,10 @@ something works.
 agent layer included. After it, `bin/dev core`, then run the core. With a CLI
 signed in as an owner of the `smoke` organization, `bin/dev smoke` checks the
 task path end to end: it builds the `demo` environment of a connected
-repository (`benjaminwood/test`) and asks Bree for a task there that reads
-the workspace's seeded database. Run it after changes that touch builds,
+repository (`benjaminwood/test`: Postgres from its official image, seeded in
+the warm stage, and a web server rendering a page from it), asks Bree for a
+task there that fetches that page, then steers the task directly and starts
+one without a conversation. Run it after changes that touch builds,
 sandboxes or the core's orchestration.
 
 ### Working across repos
