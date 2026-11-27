@@ -31,8 +31,9 @@
 
 ### GitHub, the first provider
 - Each install creates its own GitHub App through GitHub's manifest flow, started from the CLI (`bree git connect github`) and finished in the browser. The core keeps the app's private key and webhook secret in instance-level secret storage, encrypted with the install key (0012).
-- A GitHub organization or account installs the app: that installation is a connection.
-- A person links their account by authorizing the app (`bree auth link github`), which gives Bree a user token that acts as them.
+- A GitHub organization or account installs the app: that installation is a connection. An owner connects one with `bree git connect github`, and can connect only an installation GitHub says their linked account can reach. An installation belongs to one organization.
+- A person links their account by authorizing the app (`bree auth link github`), which gives Bree a user token that acts as them. The core keeps it sealed by the install keyring and refreshes it; when it can't, the person links again.
+- Repositories are added through the connection for their owner (`bree git repos add owner/name`).
 - Installation tokens are narrowed to one repository and the permissions an action needs.
 
 ### Who acts: the turn's principal, with no fallback
@@ -54,6 +55,10 @@
 - At task start the workspace checks out the task's ref through the gateway. The image already holds the commit it was built from, so this is a small fetch.
 - **API actions go through MCP tools only**: opening a pull request, commenting, reading checks. Providers' API hosts stay closed to sandboxes.
 - The gateway is Go, beside bree-egress: in the data path, streaming, and with no state of its own.
+
+### Webhooks: a listener of their own
+- Webhooks arrive on their own server and port, which serves only `POST /webhooks/<provider>`. It's the only part of the core meant to face the internet, so exposing it exposes nothing else.
+- Every delivery's signature is checked over the raw body before the body is read as data. Without a configured secret every delivery is refused. A delivery is taken once by its id: providers sign the body but not a time.
 
 ### Later
 - **Each provider's surface:** webhooks, Bree mentioned in issues and pull requests, builds on push so a branch's environment is warm before anyone asks, and build results as checks.
