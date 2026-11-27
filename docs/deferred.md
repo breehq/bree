@@ -49,6 +49,16 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | **The router's Ed25519 client-certificate gap,** fixed upstream or bridged by a sidecar. | `dev/router-bridge` in dev. | bree-core `docs/first-slice.md`, [reference/substrate.md](reference/substrate.md) |
 | **Harness permissions.** Claude Code approves its own tool use in task sandboxes; decide whether the core should see these requests. | The sandbox and gateways are the boundary. | bree-core `docs/first-slice.md` |
 
+## Environments
+
+| What | Why it waits | Details |
+|---|---|---|
+| **Reading `docker-compose.yml`** into image services: image, command, environment, healthcheck as `ready`, refusing `build:`, privileged containers, host mounts and custom networks with a reason. | Image services first; then the first team with a Compose file. | [0021](decisions/0021-image-services.md) |
+| **Service images from private registries.** The builder copies images anonymously. | The first private image. Credentials would come from the organization's secrets (0012), used by the builder only. | [0021](decisions/0021-image-services.md) |
+| **Volumes for image services,** and files shared between a service and the workspace. | A service whose data must outlive its container, or that the workspace must read. | [0021](decisions/0021-image-services.md) |
+| **Start order between services** (`after`). | Services that need each other at start. | [0021](decisions/0021-image-services.md) |
+| **Per-service resource limits.** gVisor runs every container under one limit; microVMs would enforce each. | Workspaces on microVMs, or a service that starves its workspace. | [spike 0008](spikes/0008-service-containers.md) |
+
 ## Durability and lifecycle
 
 | What | Today | Pick up when |

@@ -214,9 +214,12 @@ Builds environments from `.bree/environments/*.yml` definitions
 with its service-account token. It fetches a repository's commit into a
 per-organization source store, by content, reports which environments the
 commit defines, compiles a definition's steps to BuildKit, pushes
-the image to the in-cluster registry and reports the environment's runtime.
-The core then makes the image a template, runs the warm stage in a sandbox
-(services started, warm script run), and suspends and tags it. Workspaces
+the image to the in-cluster registry, copies the images of the environment's
+image services there ([ADR 0021](decisions/0021-image-services.md)), and
+reports the environment's runtime.
+The core then makes the image a template, with a container beside the
+workspace for each image service, runs the warm stage in a sandbox (services
+started and ready, warm script run), and suspends and tags it. Workspaces
 fork from that tag, so they start with their services running and their data
 seeded.
 

@@ -1,6 +1,6 @@
 # Environment definitions (`.bree/environments/*.yml`), v0
 
-An environment definition describes a workspace: how to build it, which services run in it, and how they're seeded. Decisions and reasons are in [ADR 0016](../decisions/0016-environment-builds.md). This page is the format.
+An environment definition describes a workspace: how to build it, which services run in it, and how they're seeded. Decisions and reasons are in [ADR 0016](../decisions/0016-environment-builds.md) and, for services from images, [ADR 0021](../decisions/0021-image-services.md). This page is the format.
 
 ## Layout
 
@@ -30,8 +30,8 @@ steps:
     run: bin/install-ruby
     inputs: [.ruby-version, bin/install-ruby]
 
-  postgres:
-    run: apt-get update && apt-get install -y postgresql-17
+  postgres-client:
+    run: apt-get update && apt-get install -y postgresql-client-17
 
   gems:
     needs: [ruby]
@@ -42,18 +42,23 @@ steps:
 
 services:
   db:
-    run: pg_ctlcluster 17 main start --foreground
+    image: postgres:17@sha256:<digest>
+    env: {POSTGRES_HOST_AUTH_METHOD: trust}
+    capabilities: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     ready: pg_isready -h 127.0.0.1
 
+  assets:
+    run: bin/vite dev
+    port: 3036
+
 warm:
-  needs: [gems, postgres]
-  services: [db]
+  needs: [gems, postgres-client]
+  services: [assets]
   run: bin/rails db:prepare && bin/rails db:seed
   inputs: [db/**, config/database.yml, Gemfile, Gemfile.lock, app/models/**]
 
 workspace:
   resources: {cpu: 2, memory: 4Gi}
-  capabilities: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
 ```
 
 ## Fields
@@ -94,17 +99,32 @@ A step with the same key isn't rerun: its layer is reused.
 
 ### Services
 
-| Field | Required | Meaning |
+A service is long-running: a command run in the workspace (`run`), or a container from its own image beside it (`image`). Give one or the other.
+
+| Field | For | Meaning |
 |---|---|---|
-| `run` | yes | Starts the service in the foreground. |
-| `ready` | yes | A command that exits 0 once the service is ready. It's polled for up to 2 minutes. |
-| `env` | no | Variables for the service. |
+| `run` | command services | Starts the service in the foreground, in the workspace. |
+| `image` | image services | The service's image, pinned by digest (`name@sha256:…`). It runs with its own entrypoint, user and working directory. |
+| `command` | image services | Replaces the image's entrypoint and command, as in Kubernetes. |
+| `args` | image services | Replaces the image's command (its arguments). |
+| `capabilities` | image services | Linux capabilities the container needs beyond Substrate's defaults. Official images' entrypoints often need `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETUID` and `SETGID`. |
+| `env` | both | Variables for the service. |
+| `ready` | both | A command, run in the workspace, that exits 0 once the service is ready. |
+| `port` | both | A port on localhost that accepts connections once the service is ready. |
+
+Every service needs `ready`, `port` or both. Readiness is polled for up to 2 minutes.
+
+**Image services run with every workspace.** They start when the workspace does, beside it in the same sandbox, and the workspace reaches them on localhost (not through Unix sockets: the containers share a network, not files). A build with an image service is always warmed: the warm stage waits for every image service to be ready before its snapshot. If one stops first, the build fails and names it; the usual cause is a missing capability, and the service's output is in the logs.
+
+**Images come from Bree's registry.** At build time the builder copies each service's image, for the workers' platform, into the organization's registry, and workspaces pull the copy. The image must be public until private registries are supported.
+
+**Capabilities** a service or the workspace may add are those Substrate accepts: `AUDIT_WRITE`, `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `FSETID`, `KILL`, `NET_BIND_SERVICE`, `SETFCAP`, `SETGID`, `SETPCAP`, `SETUID` and `SYS_CHROOT`. Images that need more, such as `SYS_ADMIN` or privileged mode, can't run.
 
 ### Warm
 
 The warm stage turns the built image into a running, seeded workspace:
-1. It starts the listed services in a sandbox.
-2. It waits until each is ready.
+1. It starts the command services it lists in a sandbox; image services start with the sandbox.
+2. It waits until each of those, and every image service, is ready.
 3. It runs its command.
 4. It takes a snapshot.
 
@@ -113,7 +133,7 @@ Workspaces fork from that snapshot with the services running.
 | Field | Required | Meaning |
 |---|---|---|
 | `needs` | no | Steps whose layers the warm stage needs. Default: all of them. |
-| `services` | no | Services to start before `run`, and to keep running in the snapshot. |
+| `services` | no | Command services to start before `run`, and to keep running in the snapshot. Image services always run, and the warm stage always waits for them. |
 | `run` | no | Migrations, seeds, or anything else that should be done once per build. A shell script, run with `sh -e` in `/workspace`. |
 | `inputs` | no | Files the warm stage reads, as for steps. Together with the image, they key the snapshot. |
 
@@ -122,7 +142,7 @@ Workspaces fork from that snapshot with the services running.
 | Field | Meaning |
 |---|---|
 | `resources` | `cpu` (cores) and `memory` (`Mi`, `Gi`). Default: the install's. |
-| `capabilities` | Linux capabilities the workspace's processes need beyond Substrate's defaults, for example `CHOWN` and `SETUID` for PostgreSQL's setup. |
+| `capabilities` | Linux capabilities the workspace's processes, command services included, need beyond Substrate's defaults, for example `CHOWN` and `SETUID` for PostgreSQL's setup. |
 
 ## Secrets
 
@@ -132,6 +152,8 @@ Definitions never contain secrets, and steps never receive them. A step that nee
 
 `bree environments validate` sends the definitions in `.bree/environments/` to the API, which checks them with the builder's parser, the same one builds use. It reports:
 - unknown fields;
-- a `base` that isn't pinned by digest;
+- a `base` or a service's `image` that isn't pinned by digest;
+- a service with both `run` and `image`, neither, or no way to tell it's ready;
+- capabilities Substrate doesn't accept;
 - missing or cyclic `needs`;
 - services named by `warm` that aren't defined.

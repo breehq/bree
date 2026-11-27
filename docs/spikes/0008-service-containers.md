@@ -46,6 +46,9 @@ containers:
 - **Per-container resource limits are ignored on gVisor** (one Sentry runs every container, per Substrate's docs). The actor's limits cover all of its containers.
 
 ## Conclusions
+
+Adopted in [ADR 0021](../decisions/0021-image-services.md).
+
 1. **A service can be a container from its own unmodified image.** This is the supported, non-Docker way to run image-defined services on Substrate. It needs no daemon, no privileges beyond the allowed list, and it keeps warm snapshots: forks start in under half a second with the service running and seeded.
 2. **Capabilities are part of a service's definition.** Official images commonly drop privileges in their entrypoints and need `CHOWN`, `FOWNER`, `SETUID` and `SETGID`, sometimes `DAC_OVERRIDE`. Images that need anything outside Substrate's allowed list (`SYS_ADMIN`, `NET_RAW`, `MKNOD`, …) can't run.
 3. **Every service must be ready before the golden snapshot.** A container that exits during the golden boot leaves a template no actor can restore from, with a misleading error. The core has to check each service's readiness before it accepts a template, and fail the build saying which service exited. Worth reporting upstream.
