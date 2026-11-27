@@ -20,7 +20,7 @@
 - **A person's turn acts as that person,** with their GitHub user token (a GitHub App user token, linked with `bree auth link github`). Without a usable link, the action fails and says how to fix it. **It never falls back to the app.**
 - **Bree's own turns act as the app**: scheduled work, upkeep she starts, events no person asked for. They run as Bree's agent principal, and the app is that principal's identity.
 - **Work a person triggers through GitHub is theirs.** A comment that mentions Bree, a label, a review request: the turn runs as that person.
-- **Commits** carry the acting principal as author and committer: a person's GitHub name and noreply email, or the app's bot identity. The core sets these per turn. They're metadata, not credentials.
+- **Commits** carry the acting principal as author and committer: a person's GitHub name and noreply email, or the app's bot identity. The core sends it with each turn, and git in the workspace refuses to commit without one rather than guess. This is attribution, not authority: the agent could rewrite it, so the boundary is the push, which the git gateway authenticates as the turn's principal.
 - Commit signing comes later. A signing key can't live in the sandbox.
 
 ### Sources: fetched by the control plane
