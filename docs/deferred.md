@@ -67,8 +67,6 @@ Build these when a measurement says so ([scaling posture](../AGENTS.md#scaling-p
 | What | Today | Signal |
 |---|---|---|
 | **Source blobs in object storage,** so the builder runs more than one replica. | Files on the builder's disk, one replica. | A second builder, or disk pressure. |
-| **Tree manifests of directory nodes,** and a hash cache in the CLI. | One flat manifest; the CLI rehashes every file. | Repositories past about 100k files ([spike 0007](spikes/0007-content-addressed-upload.md)). |
-| **Streaming uploads through the core.** | The core reads a file (up to 256 MiB) into memory before passing it on. | Large files in sources, or memory pressure on the core. |
 | **A per-organization grouping other than one atespace each.** | One atespace per organization. | Large numbers of organizations ([architecture](architecture.md#open-questions)). |
 
 ## Agent-first factory

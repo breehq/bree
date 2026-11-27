@@ -1,6 +1,6 @@
 # Spike 0006: Workspaces that start with PostgreSQL running and seeded
 
-**Date:** 2026-11-26 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per actor · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Code:** `dev/spikes/0006-warm-postgres/`
+**Date:** 2026-11-26 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per actor · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Code:** `dev/spikes/0006-warm-postgres/` at 9fec959 (since removed)
 
 ## Question
 Can a workspace start from a Substrate memory snapshot with PostgreSQL already running and seeded? How fast?

@@ -15,7 +15,7 @@ For **both** Claude Code and Codex, on the local dev cluster (`bin/dev up`):
 ## What we measure
 
 - Resume time (request sent until the runner answers), warm and after a cold boot
-- Time to first token and total turn time, for a trivial turn and a tool-using turn
+- Time to first token and until the agent is idle, for a trivial message and a tool-using one
 - Snapshot size and suspend time
 
 Results go in `docs/spikes/`, with the cluster's specs and the versions used.

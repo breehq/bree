@@ -101,7 +101,7 @@ component that holds credentials.
   `require approval` or `deny`. An approval is requested from the right human
   on the surface where the work is happening, or through the API. When it
   times out, the action is denied.
-- **Audit log.** An append-only record of every message, turn, tool call,
+- **Audit log.** An append-only record of every message, run, tool call,
   egress decision, approval and configuration change, attributed to a
   principal.
 - **Platform API, MCP and web UI.** These expose the same domain layer. See
@@ -211,8 +211,9 @@ Language: TypeScript on Node 22 for now; see [decision 0007](decisions/0007-runn
 
 Builds environments from `.bree/environments/*.yml` definitions
 ([ADR 0016](decisions/0016-environment-builds.md)). Only the core calls it,
-with its service-account token. It stores the CLI's uploaded source trees by
-content, per organization, compiles a definition's steps to BuildKit, pushes
+with its service-account token. It fetches a repository's commit into a
+per-organization source store, by content, reports which environments the
+commit defines, compiles a definition's steps to BuildKit, pushes
 the image to the in-cluster registry and reports the environment's runtime.
 The core then makes the image a template, runs the warm stage in a sandbox
 (services started, warm script run), and suspends and tags it. Workspaces
@@ -314,7 +315,7 @@ token, is that person to Bree. What the agent may do is the intersection of:
 
 A session's **audience** is everyone who can see its conversation, for example
 the members of the channel. Anything Bree reads during a session can end up in
-front of that audience, and a later turn by a different person can ask about
+front of that audience, and a later message from a different person can ask about
 it. So:
 
 - Resources carry a visibility label where the source system provides one: a
@@ -359,7 +360,7 @@ human widens the intent or says no.
   ([ADR 0013](decisions/0013-progressive-disclosure.md)). Her prompt is a map,
   her tools describe themselves, a capability catalog generated from code
   answers her questions (`bree_help`), skills hold procedures, and the core
-  leaves one-line hints when a turn makes something relevant. She checks the
+  leaves one-line hints when a message makes something relevant. She checks the
   catalog before she says no.
 
 ## Configuration: what the team builds together
@@ -376,7 +377,7 @@ with optional git sync?
 
 ## Self-improvement
 
-1. **Traces.** Every session records turns, tool calls, approvals and denials,
+1. **Traces.** Every session records messages, runs, tool calls, approvals and denials,
    and outcomes: was the PR merged or reverted, how did people react, were
    there corrections.
 2. **Evals.** Scenario suites, built from real traces with the organization's
@@ -426,7 +427,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `benjaminwood/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
 | `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
 | `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
-| `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor and the current turn to a principal, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
+| `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
 | `benjaminwood/bree-builder` | `builder/` | Builds environments from `.bree/` definitions with BuildKit ([ADR 0016](decisions/0016-environment-builds.md)) |
 | `benjaminwood/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 
@@ -454,7 +455,7 @@ can resume on runner images older than the core.
   above). Do customers bring their own API keys (including through Bedrock or
   Vertex), or do we pursue a reseller agreement with Anthropic and OpenAI?
 - **Latency.** How long does a warm-resumed Claude Code or Codex session take
-  to deliver its first token and its answer on a trivial chat turn? This
+  to deliver its first token and its answer to a trivial chat message? This
   decides how much more we invest in the harness-only path. Measured on the
   dev cluster (2026-11-26): a task's agent makes its first model call about
   2.2 s after the task is created, forked from a warm tag with its database

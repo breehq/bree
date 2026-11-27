@@ -1,6 +1,6 @@
 # Spike 0005: Building an environment with BuildKit
 
-**Date:** 2026-11-26 · **BuildKit:** v0.35.1 · **zot:** v2.1.23 · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Code:** `dev/spikes/0005-buildkit/`
+**Date:** 2026-11-26 · **BuildKit:** v0.35.1 · **zot:** v2.1.23 · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Code:** `dev/spikes/0005-buildkit/` at 9fec959 (since removed)
 
 ## Question
 Can an environment, written as a DAG of steps with declared inputs, compile to BuildKit LLB and get the caching we want?
