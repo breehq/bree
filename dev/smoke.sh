@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# bin/dev smoke [--fresh] [--no-agent]: the environment-build path, end to end,
-# from the CLI against a running dev core. It builds dev/demo-app's `demo`
-# environment in an organization (`smoke`, or a new one with --fresh), then
-# asks Bree for a task in it and checks the workspace's seeded database.
+# bin/dev smoke [--no-agent]: the task path, end to end, from the CLI against a
+# running dev core. In the `smoke` organization it builds the `demo`
+# environment of a connected repository (SMOKE_REPO, default
+# benjaminwood/test), then asks Bree for a task in that repository and checks
+# the workspace's seeded database.
 #
-# Needs a CLI profile signed in as an instance admin with the setup and write
-# scopes (BREE_CONFIG_DIR picks its config), and a model credential in
-# .dev/secrets/claude-oauth-token.
+# Needs a CLI profile signed in as an owner of `smoke` with the write scope and
+# a linked GitHub account (BREE_CONFIG_DIR picks its config), the repository
+# connected and added (bree git connect github; bree git repos add), and a
+# model credential in .dev/secrets/claude-oauth-token.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../bin/lib/common.sh"
 
-fresh=false agent=true
+agent=true
 for a in "$@"; do
   case "$a" in
-    --fresh) fresh=true ;;
     --no-agent) agent=false ;;
-    *) die "usage: bin/dev smoke [--fresh] [--no-agent]" ;;
+    *) die "usage: bin/dev smoke [--no-agent]" ;;
   esac
 done
 
+REPO="${SMOKE_REPO:-benjaminwood/test}"
 CLI_DIR="$(repo_dir cli)"
 BREE="$ROOT/.dev/bin/bree"
 SECRET="$ROOT/.dev/secrets/claude-oauth-token"
@@ -34,20 +36,18 @@ mkdir -p "$(dirname "$BREE")"
 "$BREE" auth status --json >/dev/null || die "the CLI isn't signed in; sign in as an instance admin: bree auth login --setup --write"
 
 slug=smoke
-$fresh && slug="smoke-$(date +%m%d%H%M%S)"
 b() { "$BREE" --org "$slug" --json "$@"; }
 
 step "organization $slug"
-"$BREE" --json orgs create --name "Smoke $slug" --slug "$slug" | jq -r '"  " + .result'
 b models set anthropic < "$SECRET" >/dev/null
 b orgs show --wait >/dev/null || die "the organization's runtime didn't become ready: bree --org $slug orgs show"
+b git repos list | jq -e --arg r "$REPO" '.repositories[] | select(.path == $r)' >/dev/null \
+  || die "$REPO isn't one of $slug's repositories: bree --org $slug git repos add $REPO"
 
-step "environment demo"
-b environments create demo >/dev/null
-(cd "$ROOT/dev/demo-app" && b environments validate >/dev/null) || die "the demo definition has problems"
+step "build $REPO's demo environment"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
-if ! (cd "$ROOT/dev/demo-app" && b environments build demo) > "$log"; then
+if ! b git repos build "$REPO" --environment demo > "$log"; then
   jq -r 'select(.event == "build.failed") | .message' "$log" >&2
   die "the build failed"
 fi
@@ -59,8 +59,8 @@ say "  ready: $tag"
 
 $agent || { step "done (without the agent check)"; exit 0; }
 
-step "ask Bree for a task in demo"
-msg='Start a task in the demo environment. In it, run exactly: psql -h 127.0.0.1 -U postgres -d demo -tAc "select count(*) from widgets" and report the number it prints.'
+step "ask Bree for a task in $REPO"
+msg="Start a new task in the repository $REPO. In it, run exactly:"' psql -h 127.0.0.1 -U postgres -d demo -tAc "select count(*) from widgets" and report the number it prints.'
 conv="$(b conversations new --title "smoke $(date -u +%FT%TZ)" --message "$msg" | jq -r 'select(.conversation) | .conversation.id' | head -1)"
 [ -n "$conv" ] || die "no conversation was created"
 

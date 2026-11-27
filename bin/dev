@@ -14,7 +14,7 @@
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
 #   bin/dev core-down  stop the port-forwards
 #   bin/dev sandbox  build the sandbox image and agent layer (the substrate repo's bin/dev-deploy)
-#   bin/dev smoke    build dev/demo-app and check a task's warm workspace, from the CLI (dev/smoke.sh)
+#   bin/dev smoke    build a connected repository's demo environment and check a task's warm workspace (dev/smoke.sh)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 set -a; source "$ROOT/dev/substrate.env"; set +a

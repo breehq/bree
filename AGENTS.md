@@ -53,8 +53,9 @@ something works.
 
 `bin/dev up` builds everything a fresh cluster needs, the sandbox image and
 agent layer included. After it, `bin/dev core`, then run the core. With a CLI
-signed in as an instance admin, `bin/dev smoke` checks the environment-build
-path end to end: it builds `dev/demo-app` and asks Bree for a task that reads
+signed in as an owner of the `smoke` organization, `bin/dev smoke` checks the
+task path end to end: it builds the `demo` environment of a connected
+repository (`benjaminwood/test`) and asks Bree for a task there that reads
 the workspace's seeded database. Run it after changes that touch builds,
 sandboxes or the core's orchestration.
 

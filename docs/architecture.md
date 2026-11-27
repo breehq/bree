@@ -117,14 +117,17 @@ storage and resumes onto any free worker.
 **Agents ([ADR 0008](decisions/0008-front-agents-and-task-agents.md)):** a
 **front agent** talks to the people in a conversation and delegates through the
 core. A **task agent** does one task in its **workspace**: the actor holding the
-repository and the application environment. A workspace is an instance of an
-**environment**, the organization's definition of what a workspace looks like.
-An organization has any number of environments, and each task runs in one
-([ADR 0014](decisions/0014-environments.md)). A repository defines its own in
+repository and the application environment. Every task works in one of the
+organization's repositories, from a branch or pull request, and continuing work
+goes to the task that already has its context
+([ADR 0019](decisions/0019-tasks-repositories-environments.md)). Its workspace
+is an instance of an **environment** the repository defines in
 `.bree/environments/`: a graph of cached build steps, then a warm stage that
 starts and seeds services, snapshotted so workspaces fork with them running
 ([ADR 0016](decisions/0016-environment-builds.md),
-[the format](reference/environment-definitions.md)).
+[the format](reference/environment-definitions.md)). A task builds its
+environment at its commit, reusing a build of the same tree. A repository
+without definitions gets a generic environment.
 
 **Mapping:** each agent session is one **actor**. Its image and resource class
 come from an **ActorTemplate**, which `bree-substrate` defines. An

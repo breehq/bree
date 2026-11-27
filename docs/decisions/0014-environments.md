@@ -1,6 +1,6 @@
 # 0014: Environments
 
-**Status:** Accepted, 2026-11-26. Amends 0012 (an organization's runtime).
+**Status:** Superseded by 0019, 2026-11-27: environments come from repositories, not organizations. Was accepted 2026-11-26, amending 0012 (an organization's runtime).
 
 ## Context
 - Under 0012, an organization has one runtime: one atespace and one actor template, which all its agents start from. Real teams need more than one kind of workspace: different stacks, different services, a repository with two apps.
