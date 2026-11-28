@@ -67,8 +67,7 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 
 | What | Today | Pick up when |
 |---|---|---|
-| **Builds as durable jobs:** reattaching to a running build's events, retrying after a core restart, cancelling. | A build runs in a core process; a restart fails it ("build again"). Losing the CLI's connection doesn't stop it, but nothing can reattach. | Builds take long enough that people lose them, or the core runs more than one node. Choose the job system deliberately ([data stores](#data-stores)). |
-| **Builds a task asked for that survive a core restart,** and telling the agent when one is interrupted. | The build fails with the core, and the agent learns it only from `environment_info`. | With builds as durable jobs. |
+| **Builds that survive a builder restart without rerunning their in-flight steps.** | A build is a job in the builder, kept while it runs: a dropped connection reattaches, and a core restart resumes the build and reattaches. A builder restart loses the job, and the core runs the build again, its finished steps cached. | Builds long enough that rerunning a step hurts, or more than one builder. |
 | **Collecting what nothing uses:** templates, warm tags, environment images, source blobs, old conversations' and tasks' actors, and sandboxes a restart orphaned in the middle of a move or a `run_in_environment`. Tags need reference counts so a borrowed tag is never deleted. | Nothing is collected. | Storage or Substrate object counts start to matter. |
 | **Rebuilding warm tags after a Substrate runtime upgrade,** since memory snapshots can degrade to cold boots. | Not detected. | Before the first Substrate upgrade on a live install. |
 | **Deleting an organization's runtime, builds still in use, and organizations.** | None of these can be deleted. | [0012](decisions/0012-org-runtime-and-secrets.md), [0019](decisions/0019-tasks-repositories-environments.md) |
