@@ -74,6 +74,21 @@ up() {
   status
 }
 
+# Executors' NetworkPolicy only protects them where the network plugin
+# enforces policies: a pod the policy for bree-egress doesn't admit must fail
+# to connect to it.
+netpol_enforced() {
+  local ip port
+  ip="$(k -n bree-system get pod -l app=bree-egress -o jsonpath='{.items[0].status.podIP}')"
+  port="$(k -n bree-system get pod -l app=bree-egress -o jsonpath='{.items[0].spec.containers[0].ports[0].containerPort}')"
+  [ -n "$ip" ] && [ -n "$port" ] || { say "NetworkPolicy check skipped: no bree-egress pod yet"; return; }
+  if k -n bree-system run netpol-probe --rm -i --restart=Never --image=busybox:1.36 --command -- \
+      sh -c "nc -w 3 -z $ip $port" >/dev/null 2>&1; then
+    die "the network plugin doesn't enforce NetworkPolicy: a pod reached bree-egress, which a policy closes"
+  fi
+  say "NetworkPolicy is enforced"
+}
+
 # The kind registry requires credentials: the builder and executors read them
 # from the bree-registry Secret, and the node's kubelet and Substrate's atelet
 # through bree-registry-credentials, a kubelet credential provider (ADR 0023).
@@ -223,6 +238,7 @@ builder() {
     "$(repo_dir builder)/deploy/bree-builder.yaml" | k apply -f - >/dev/null
   k -n bree-system rollout status statefulset/buildkitd --timeout=180s >/dev/null
   k -n bree-system rollout status statefulset/bree-builder --timeout=180s >/dev/null
+  netpol_enforced
   # A port-forward stays bound to the replaced pod; its loop in `core` starts a fresh one.
   pkill -f "^kubectl .*port-forward svc/bree-builder" || true
   say "bree-builder ready (the core reaches it at http://127.0.0.1:$BUILDER_PORT after bin/dev core)"
