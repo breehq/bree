@@ -52,7 +52,9 @@ in `.dev/substrate-<version>/`: read its `docs/` before guessing how
 something works.
 
 `bin/dev up` builds everything a fresh cluster needs, the sandbox image and
-agent layer included. After it, `bin/dev core`, then run the core. With a CLI
+agent layer included. The kind registry requires credentials (`.dev/registry/`):
+`bin/dev registry-auth` logs Docker in and gives the cluster's nodes and
+Bree's components the Secret `bree-system/bree-registry`. After it, `bin/dev core`, then run the core. With a CLI
 signed in as an owner of the `smoke` organization, `bin/dev smoke` checks the
 task path end to end: it builds the `demo` environment of a connected
 repository (`benjaminwood/test`: Postgres from its official image, seeded in

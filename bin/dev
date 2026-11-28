@@ -64,6 +64,7 @@ up() {
   (cd "$SRC" && go run ./cmd/ate-setup publish worker-images)
   ipv4_only_dns
   egress_no_cross_sni_resumption
+  registry_auth
   sandbox
   egress
   observability
@@ -71,6 +72,76 @@ up() {
   say "install kubectl-ate into $GOBIN"
   (cd "$SRC" && go install ./cmd/kubectl-ate)
   status
+}
+
+# The kind registry requires credentials: the builder and executors read them
+# from the bree-registry Secret, and the node's kubelet and Substrate's atelet
+# through bree-registry-credentials, a kubelet credential provider (ADR 0023).
+registry_auth() {
+  local dir="$ROOT/.dev/registry" node="$KIND_CLUSTER_NAME-control-plane" creds=/var/lib/bree/registry-credentials
+  install -d -m 0700 "$dir"
+  [ -s "$dir/password" ] || (umask 077; head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$dir/password")
+  local user=bree pass auth
+  pass="$(cat "$dir/password")"
+  auth="$(printf '%s:%s' "$user" "$pass" | base64 -w0)"
+  (umask 077; jq -n --arg a "$auth" --arg u "$user" --arg p "$pass" \
+    '{auths: {"kind-registry:5000": {auth: $a, username: $u, password: $p}, "localhost:'"$KIND_REGISTRY_PORT"'": {auth: $a, username: $u, password: $p}}}' > "$dir/config.json")
+  [ -s "$dir/htpasswd" ] || docker run --rm --entrypoint htpasswd httpd:2.4-alpine -Bbn "$user" "$pass" > "$dir/htpasswd"
+
+  say "registry credentials: Secret bree-system/bree-registry"
+  k create namespace bree-system --dry-run=client -o yaml | k apply -f - >/dev/null
+  k -n bree-system create secret generic bree-registry --type=kubernetes.io/dockerconfigjson \
+    --from-file=.dockerconfigjson="$dir/config.json" --dry-run=client -o yaml | k apply -f - >/dev/null
+
+  say "registry credentials: the node's kubelet and Substrate's atelet"
+  (cd "$(repo_dir builder)" && CGO_ENABLED=0 go build -trimpath -o "$dir/bree-registry-credentials" ./cmd/bree-registry-credentials)
+  cat > "$dir/provider.yaml" <<YAML
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+- name: bree-registry-credentials
+  matchImages: ["kind-registry:5000", "localhost:$KIND_REGISTRY_PORT"]
+  defaultCacheDuration: 5m
+  apiVersion: credentialprovider.kubelet.k8s.io/v1
+  args: ["$creds/config.json"]
+YAML
+  docker exec "$node" mkdir -p "$creds/bin"
+  # docker cp can't write into a kind node under rootless Docker.
+  docker exec -i "$node" sh -c "cat > $creds/bin/bree-registry-credentials" < "$dir/bree-registry-credentials"
+  docker exec -i "$node" sh -c "umask 077; cat > $creds/config.json" < "$dir/config.json"
+  docker exec -i "$node" sh -c "cat > $creds/provider.yaml" < "$dir/provider.yaml"
+  docker exec "$node" sh -c "chmod 0755 $creds/bin/bree-registry-credentials && chmod 0600 $creds/config.json"
+  if ! docker exec "$node" grep -q image-credential-provider /var/lib/kubelet/kubeadm-flags.env; then
+    docker exec "$node" sed -i "s|^KUBELET_KUBEADM_ARGS=\"|KUBELET_KUBEADM_ARGS=\"--image-credential-provider-config=$creds/provider.yaml --image-credential-provider-bin-dir=$creds/bin |" /var/lib/kubelet/kubeadm-flags.env
+    docker exec "$node" systemctl restart kubelet
+    for _ in $(seq 1 60); do k get node "$node" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null | grep -q True && break; sleep 2; done
+  fi
+  if ! k -n ate-system get ds atelet -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q image-credential-provider; then
+    k -n ate-system patch ds atelet --type=json -p "[
+      {\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--image-credential-provider-config=$creds/provider.yaml\"},
+      {\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/args/-\",\"value\":\"--image-credential-provider-bin-dir=$creds/bin\"},
+      {\"op\":\"add\",\"path\":\"/spec/template/spec/volumes/-\",\"value\":{\"name\":\"bree-registry-credentials\",\"hostPath\":{\"path\":\"$creds\",\"type\":\"Directory\"}}},
+      {\"op\":\"add\",\"path\":\"/spec/template/spec/containers/0/volumeMounts/-\",\"value\":{\"name\":\"bree-registry-credentials\",\"mountPath\":\"$creds\",\"readOnly\":true}}
+    ]" >/dev/null
+    k -n ate-system rollout status ds/atelet --timeout=300s >/dev/null
+  fi
+
+  say "registry: kind-registry requires credentials"
+  if ! docker inspect kind-registry --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -q '^REGISTRY_AUTH=htpasswd$'; then
+    local volume
+    volume="$(docker inspect kind-registry --format '{{range .Mounts}}{{if eq .Destination "/var/lib/registry"}}{{.Name}}{{end}}{{end}}')"
+    [ -n "$volume" ] || die "kind-registry keeps no volume; refusing to recreate it and lose its images"
+    docker rm -f kind-registry >/dev/null
+    docker run -d --restart=always --label created-by=agent-substrate \
+      -p "127.0.0.1:$KIND_REGISTRY_PORT:5000" -p "[::1]:$KIND_REGISTRY_PORT:5000" \
+      --network bridge --name kind-registry \
+      -v "$volume:/var/lib/registry" -v "$dir/htpasswd:/auth/htpasswd:ro" \
+      -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=bree -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd \
+      registry:3 >/dev/null
+    docker network connect kind kind-registry
+  fi
+  printf '%s' "$pass" | docker login -u "$user" --password-stdin "localhost:$KIND_REGISTRY_PORT" >/dev/null 2>&1 \
+    || die "docker login to the kind registry failed"
 }
 
 # The cluster is IPv4-only, but the egress gateway dials whatever address DNS returns first.
@@ -312,6 +383,7 @@ case "${1:-}" in
   status) source_tree; status ;;
   kubectl) shift; k "$@" ;;
   ate) shift; kubectl ate --context "$CONTEXT" "$@" ;;
+  registry-auth) registry_auth ;;
   setup) shift; source_tree; (cd "$SRC" && go run ./cmd/ate-setup "$@") ;;
   *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
