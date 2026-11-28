@@ -31,7 +31,7 @@ repos:
   - name: builder
     repo: benjaminwood/bree-builder
     path: builder
-    description: Builds environments from .bree/ definitions with BuildKit (Go)
+    description: Builds environments from .bree/ definitions on executor pods (Go)
 
   - name: cli
     repo: benjaminwood/bree-cli

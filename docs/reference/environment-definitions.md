@@ -1,6 +1,6 @@
-# Environment definitions (`.bree/environments/*.yml`), v0
+# Environment definitions (`.bree/environments/*.yml`)
 
-An environment definition describes a workspace: how to build it, which services run in it, and how they're seeded. Decisions and reasons are in [ADR 0016](../decisions/0016-environment-builds.md) and, for services from images, [ADR 0021](../decisions/0021-image-services.md). This page is the format.
+An environment definition describes a workspace: how to build it, which services run in it, and how they're seeded. Decisions and reasons are in [ADR 0016](../decisions/0016-environment-builds.md), [ADR 0021](../decisions/0021-image-services.md) for services from images, and [ADR 0023](../decisions/0023-build-executor.md) for steps with services. This page is the format, versions 0 and 1. Version 1 adds what's marked **v1**; everything else is the same in both.
 
 ## Layout
 
@@ -19,7 +19,7 @@ An environment definition describes a workspace: how to build it, which services
 
 ```yaml
 # .bree/environments/web.yml
-version: 0
+version: 1
 base: ubuntu:24.04@sha256:<digest>
 
 env:
@@ -37,25 +37,32 @@ steps:
     needs: [ruby]
     run: bundle install
     inputs: [Gemfile, Gemfile.lock]
-    caches:
-      bundler: /usr/local/bundle/cache
+    tool-cache: gems
+
+  # Seeds with the app, but reseeds only when the schema or seeds change.
+  db:
+    needs: [gems, postgres-client]
+    services: [db]
+    inputs:
+      - path: "**"
+        key: false
+      - db
+    run: bin/rails db:prepare && bin/rails db:seed
 
 services:
   db:
     image: postgres:17@sha256:<digest>
     env: {POSTGRES_HOST_AUTH_METHOD: trust}
-    capabilities: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
-    ready: pg_isready -h 127.0.0.1
+    data: /var/lib/postgresql/data
+    port: 5432
 
   assets:
     run: bin/vite dev
     port: 3036
 
 warm:
-  needs: [gems, postgres-client]
+  needs: [db]
   services: [assets]
-  run: bin/rails db:prepare && bin/rails db:seed
-  inputs: [db/**, config/database.yml, Gemfile, Gemfile.lock, app/models/**]
 
 workspace:
   resources: {cpu: 2, memory: 4Gi}
@@ -67,7 +74,7 @@ workspace:
 
 | Field | Required | Meaning |
 |---|---|---|
-| `version` | yes | The format version: `0`. |
+| `version` | yes | The format version: `0` or `1`. |
 | `base` | yes | The image every step starts from. Must be pinned by digest (`name@sha256:…`). |
 | `env` | no | Environment variables for every step, the warm stage and the workspace. Never secrets: see [Secrets](#secrets). |
 | `steps` | yes | The build graph: a map from step name to [step](#steps). |
@@ -83,21 +90,34 @@ A step runs a command on the base image merged with the layers of the steps it `
 |---|---|---|
 | `run` | yes | A shell script, run with `sh -e`: it stops at the first command that fails. |
 | `needs` | no | Steps whose layers this step builds on. The graph must be acyclic. |
-| `inputs` | no | Globs (`*`, `**`, `{a,b}`, a leading `!` to exclude; later patterns win) naming the files the step reads. Matched against the source tree. A directory matches recursively. |
+| `inputs` | no | Globs (`*`, `**`, `{a,b}`, a leading `!` to exclude; later patterns win) naming the source files the step sees, under `/workspace`. A directory matches recursively. **v1:** an entry can be `{path, key: false}`: the files are on disk but not in the key (below). |
 | `env` | no | Variables for this step only, added to the top-level `env`. |
-| `caches` | no | Tool caches: a map from cache name to an absolute path mounted read-write. Not part of the key or the layer; written only by trusted builds. |
-| `network` | no | `true` (the default) or `false`. With `true` the step reaches the network through the egress gateway under the organization's policy, and isn't hermetic: pin what you fetch. |
-| `timeout` | no | A duration such as `10m`. Default `30m`. |
+| `services` | **v1**, no | Services to run beside the step while its command runs (below). |
+| `outputs` | **v1**, no | `exclude`: paths, relative to `/`, left out of the step's layer. `/tmp`, `/var/tmp` and `/run` always are. |
+| `tool-cache` | **v1**, no | A tool cache's name. A step that reruns starts from what it left the last time a trusted build ran it (below). |
+| `caches` | v0, no | BuildKit cache mounts. Builds on executors ignore them and say so; use `tool-cache`. |
+| `network` | no | `true` (the default) or `false`. With `true` the step reaches the network through the egress gateway under the organization's policy, and isn't hermetic: pin what you fetch. With `false` it has loopback only, which its services share. |
+| `timeout` | no | A duration such as `10m`. Default `1h`. |
+
+**What a step sees.** The base image, the layers of every step it needs (directly or through other steps), and its own inputs under `/workspace`. It runs in a container of its own, as root, with its own network namespace.
 
 **Cache key.** A step's key is a digest of:
-- its own fields;
+- its own fields, and the services it runs (their images, settings and data);
 - the base digest;
-- the content of its inputs;
+- the content of its keyed inputs;
 - the content of its parents' layers.
 
-A step with the same key isn't rerun: its layer is reused.
+A step with the same key isn't rerun: its layers are reused. A parent that reruns and produces the same files leaves its children cached.
 
-**Environment digest.** A whole build is keyed too ([ADR 0022](../decisions/0022-agents-change-their-environment.md)): by the definition's text, the files any step's or the warm stage's `inputs` match (exclusions aside), the agent layer and the builder's rules. A commit with the same digest as a built one reuses that build, so a commit that changes only files outside the inputs doesn't build. Name every file a step reads in its `inputs`: a file read without being named won't trigger a build when it changes.
+**Inputs outside the key (v1).** `key: false` puts files on disk without putting them in the key. Patterns apply in order and the last one matching a file decides, so list the broad pattern first and the keyed ones after it, as the example does: the `db` step sees the whole repository and reruns only when `db/` changes. This is a bet the author makes: a change to an unkeyed file the step reads leaves a stale result until a keyed file changes or the build is forced.
+
+**Services in steps (v1).** A step's `services` start before its command, in the order listed, each waited for by its `ready` or `port`. They stop once the command has exited, gracefully: an image service gets its image's stop signal (Postgres's image asks for a fast shutdown), then 10 seconds, then SIGKILL. Only then is anything captured. Command services run in the step's container; image services run in their own, in the step's network namespace, reachable on localhost.
+
+**Service data (v1).** An image service with `data` keeps that directory. When a step runs the service, the directory starts from what the step's ancestors left there and its changes become a layer of their own. The workspace's service starts from the data of the steps `warm.needs` names. A step can't combine one service's data from two branches of the graph that don't build on each other.
+
+**Tool caches (v1).** A tool cache is an initial layer and up to three increments. A step that reruns starts from its cache's layers, so `bundle install` or `npm ci` only does what changed; its result keeps those layers below its own. Only builds of the repository's default branch write a cache, every build reads it, and a cache expires after 48 hours or once its increments run out, starting again from its initial layer. A tool cache never decides whether a step runs.
+
+**Environment digest.** A whole build is keyed too ([ADR 0022](../decisions/0022-agents-change-their-environment.md)): by the definition's text, the files any step's or the warm stage's keyed `inputs` match (exclusions aside), the agent layer and the builder's rules. A commit with the same digest as a built one reuses that build, so a commit that changes only files outside the inputs doesn't build. Name every file a step reads in its `inputs`: a file read without being named won't trigger a build when it changes.
 
 ### Services
 
@@ -113,6 +133,7 @@ A service is long-running: a command run in the workspace (`run`), or a containe
 | `env` | both | Variables for the service. |
 | `ready` | both | A command, run in the workspace, that exits 0 once the service is ready. |
 | `port` | both | A port on localhost that accepts connections once the service is ready. |
+| `data` | **v1**, image services | An absolute path in the service's container that steps running it keep (above). |
 
 Every service needs `ready`, `port` or both. Readiness is polled for up to 2 minutes.
 
@@ -124,7 +145,7 @@ Every service needs `ready`, `port` or both. Readiness is polled for up to 2 min
 
 ### Warm
 
-The warm stage turns the built image into a running, seeded workspace:
+The warm stage turns the built image into a running workspace. In version 1, seeding belongs in steps, so the warm stage's command is usually empty or a check:
 1. It starts the command services it lists in a sandbox; image services start with the sandbox.
 2. It waits until each of those, and every image service, is ready.
 3. It runs its command.
@@ -158,4 +179,6 @@ Definitions never contain secrets, and steps never receive them. A step that nee
 - a service with both `run` and `image`, neither, or no way to tell it's ready;
 - capabilities Substrate doesn't accept;
 - missing or cyclic `needs`;
-- services named by `warm` that aren't defined.
+- services named by `warm` or a step that aren't defined;
+- `data` on a command service, or a relative `data` path;
+- version 1 fields in a version 0 definition.

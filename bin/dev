@@ -132,11 +132,14 @@ builder() {
   local agent="$(repo_dir substrate)/.dev-agent-layer"
   [ -s "$agent" ] || die "no agent layer yet: run bin/dev-deploy in substrate/"
   k apply -f "$ROOT/dev/builds.yaml" >/dev/null
-  say "build and push bree-builder"
+  say "build and push bree-builder and bree-executor"
   docker build -q -t "$REGISTRY/bree-builder:dev" "$(repo_dir builder)" >/dev/null
   docker push -q "$REGISTRY/bree-builder:dev" >/dev/null
-  local digest
+  docker build -q -f "$(repo_dir builder)/Dockerfile.executor" -t "$REGISTRY/bree-executor:dev" "$(repo_dir builder)" >/dev/null
+  docker push -q "$REGISTRY/bree-executor:dev" >/dev/null
+  local digest executor
   digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-builder:dev")"
+  executor="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-executor:dev")"
   sed -e "s|\${IMAGE}|$REGISTRY/bree-builder@${digest##*@}|" \
       -e "s|\${BUILDKIT}|tcp://buildkitd.bree-system.svc:1234|" \
       -e "s|\${PUSH_PREFIX}|kind-registry:5000|" \
@@ -144,6 +147,8 @@ builder() {
       -e "s|\${CACHE_PREFIX}|zot.bree-system.svc:5000|" \
       -e "s|\${AGENT_LAYER}|$(sed "s|^localhost:$KIND_REGISTRY_PORT|kind-registry:5000|" "$agent")|" \
       -e "s|\${INSECURE}|true|" \
+      -e "s|\${ENGINE}|${BREE_DEV_ENGINE:-executors}|" \
+      -e "s|\${EXECUTOR_IMAGE}|localhost:$KIND_REGISTRY_PORT/bree-executor@${executor##*@}|" \
     "$(repo_dir builder)/deploy/bree-builder.yaml" | k apply -f - >/dev/null
   k -n bree-system rollout status statefulset/buildkitd --timeout=180s >/dev/null
   k -n bree-system rollout status statefulset/bree-builder --timeout=180s >/dev/null

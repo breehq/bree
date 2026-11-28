@@ -59,7 +59,7 @@ in [decisions/](decisions/).
                           ├── ateapi (gRPC): create / resume / suspend / tag
                           │                                              ▼
                           │                          GitHub, model APIs, package registries, ...
-                          └── bree-builder ─▶ BuildKit ─▶ registry (zot) ─▶ workspace images
+                          └── bree-builder ─▶ executor pods ─▶ registry (zot) ─▶ workspace images
                               (sources by content)               (pulled by Substrate's workers)
 ```
 
@@ -124,9 +124,11 @@ organization's repositories, from a branch or pull request, and continuing work
 goes to the task that already has its context
 ([ADR 0019](decisions/0019-tasks-repositories-environments.md)). Its workspace
 is an instance of an **environment** the repository defines in
-`.bree/environments/`: a graph of cached build steps, then a warm stage that
-starts and seeds services, snapshotted so workspaces fork with them running
-([ADR 0016](decisions/0016-environment-builds.md),
+`.bree/environments/`: a graph of cached build steps, any of which can run
+services beside it and keep their data, then a warm stage that starts the
+services, snapshotted so workspaces fork with them running
+([ADRs 0016](decisions/0016-environment-builds.md) and
+[0023](decisions/0023-build-executor.md),
 [the format](reference/environment-definitions.md)). A task builds its
 environment at its commit, reusing a build of the same digest: what the build
 reads, so code-only commits don't build. A push to a branch builds what it
@@ -221,13 +223,27 @@ Language: TypeScript on Node 22 for now; see [decision 0007](decisions/0007-runn
 ### Builder (`bree-builder`)
 
 Builds environments from `.bree/environments/*.yml` definitions
-([ADR 0016](decisions/0016-environment-builds.md)). Only the core calls it,
+([ADRs 0016](decisions/0016-environment-builds.md) and
+[0023](decisions/0023-build-executor.md)). Only the core calls it,
 with its service-account token. It fetches a repository's commit, or takes an archive of a
-task's workspace, into a per-organization source store, by content, reports
-which environments the source defines and each one's digest, compiles a definition's steps to BuildKit, pushes
-the image to the in-cluster registry, copies the images of the environment's
-image services there ([ADR 0021](decisions/0021-image-services.md)), and
-reports the environment's runtime.
+task's workspace, into a per-organization source store, by content, and
+reports which environments the source defines and each one's digest.
+
+To build, it walks the step graph. Each step's key is computed once its
+parents finish (keys follow content), looked up in the organization's
+repository of the in-cluster registry, where step results are manifests
+tagged by key, and a miss is sent to an executor. **Executors** are pods the
+builder creates through the Kubernetes API, leased to one organization and
+deleted once idle, so an organization that isn't building costs nothing. An
+executor (`bree-executor`) runs each step as a runc container on an overlay
+of its layers, with its own network namespace, its services beside it, and a
+local cache of extracted layers; it captures what the step changed, and each
+service's data, as layers. Executors run as privileged pods today; the design
+allows a VM per organization later. The builder then assembles the
+environment's image, and each data-keeping service's image, from layers
+already in the registry, and reports the environment's runtime. Image
+services' images are copied into the registry
+([ADR 0021](decisions/0021-image-services.md)).
 The core then makes the image a template, with a container beside the
 workspace for each image service, runs the warm stage in a sandbox (services
 started and ready, warm script run), and suspends and tags it. Workspaces
@@ -442,7 +458,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
 | `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
 | `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
-| `benjaminwood/bree-builder` | `builder/` | Builds environments from `.bree/` definitions with BuildKit ([ADR 0016](decisions/0016-environment-builds.md)) |
+| `benjaminwood/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
 | `benjaminwood/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 
 Planned, created when their first code lands:
