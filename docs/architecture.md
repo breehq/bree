@@ -128,8 +128,19 @@ is an instance of an **environment** the repository defines in
 starts and seeds services, snapshotted so workspaces fork with them running
 ([ADR 0016](decisions/0016-environment-builds.md),
 [the format](reference/environment-definitions.md)). A task builds its
-environment at its commit, reusing a build of the same tree. A repository
-without definitions gets a generic environment.
+environment at its commit, reusing a build of the same digest: what the build
+reads, so code-only commits don't build. A push to a branch builds what it
+changed. A repository without definitions gets a generic environment.
+
+A task agent can change its own environment
+([ADR 0022](decisions/0022-agents-change-their-environment.md)): it validates
+and builds definitions from its workspace as they are, tries commands in a
+throwaway sandbox of a build, and moves into a new sandbox of a build. A move
+carries its session (each harness's files, resumed with ACP's
+`session/resume`), its repository and working tree, and the paths it names.
+The new sandbox fetches history from origin; only the agent's own work streams
+from the old runner to the new one, through the core.
+The core decides nothing about when to move: the agent does.
 
 **Mapping:** each agent session is one **actor**. Its image and resource class
 come from an **ActorTemplate**, which `bree-substrate` defines. An
@@ -211,9 +222,9 @@ Language: TypeScript on Node 22 for now; see [decision 0007](decisions/0007-runn
 
 Builds environments from `.bree/environments/*.yml` definitions
 ([ADR 0016](decisions/0016-environment-builds.md)). Only the core calls it,
-with its service-account token. It fetches a repository's commit into a
-per-organization source store, by content, reports which environments the
-commit defines, compiles a definition's steps to BuildKit, pushes
+with its service-account token. It fetches a repository's commit, or takes an archive of a
+task's workspace, into a per-organization source store, by content, reports
+which environments the source defines and each one's digest, compiles a definition's steps to BuildKit, pushes
 the image to the in-cluster registry, copies the images of the environment's
 image services there ([ADR 0021](decisions/0021-image-services.md)), and
 reports the environment's runtime.

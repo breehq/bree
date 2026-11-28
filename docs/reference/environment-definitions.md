@@ -97,6 +97,8 @@ A step runs a command on the base image merged with the layers of the steps it `
 
 A step with the same key isn't rerun: its layer is reused.
 
+**Environment digest.** A whole build is keyed too ([ADR 0022](../decisions/0022-agents-change-their-environment.md)): by the definition's text, the files any step's or the warm stage's `inputs` match (exclusions aside), the agent layer and the builder's rules. A commit with the same digest as a built one reuses that build, so a commit that changes only files outside the inputs doesn't build. Name every file a step reads in its `inputs`: a file read without being named won't trigger a build when it changes.
+
 ### Services
 
 A service is long-running: a command run in the workspace (`run`), or a container from its own image beside it (`image`). Give one or the other.

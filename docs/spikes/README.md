@@ -28,4 +28,14 @@ What we haven't tested, roughly in priority order:
 7. **Density and contention.** Many actors per node, many simultaneous resumes (for example 50 at once), and resume time while neighbors are busy with builds.
 8. **Front-agent resume on another node.** A small sandbox downloaded from object storage, on real network and storage.
 
+## Open functional questions
+
+These run in the dev cluster.
+
+1. **Moving a workspace by changing its template.** Today a move copies the agent's own work into a fork of the new build ([ADR 0022](../decisions/0022-agents-change-their-environment.md)). Instead, keep `/workspace` on a `durableDir` volume, suspend the actor, `UpdateActor` it to the new build's template (same volumes and snapshot location) and resume. Answer:
+   - Does a warm tag's volume content reach its forks, and how does a volume over `/workspace` sit with the inputs and warm outputs the build bakes into the image?
+   - The resume cold-boots: how long until the harness and the environment's services are back, and how do services whose data the warm stage seeded get it again?
+   - What does each suspend and cross-node resume cost per GB of workspace, against the rootfs today (spike 0003: about 0.2 GB/s to snapshot, 0.55 GB/s to download)?
+   - Can a failed first run still move back, when the old template's rootfs is gone?
+
 The tools are in `bree-substrate/bench/`: the ballast workload, `run` and `matrix`. Storage options and the Substrate changes we'd propose upstream are in [reference/storage.md](../reference/storage.md).

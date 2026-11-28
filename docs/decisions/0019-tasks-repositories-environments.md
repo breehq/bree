@@ -1,6 +1,6 @@
 # 0019: Tasks, repositories and environments
 
-**Status:** Accepted, 2026-11-27. Supersedes 0014 (environments owned by organizations). Amends 0016 (builds' sources) and 0008 (continuing tasks). Amended by 0020 (tasks can be started directly).
+**Status:** Accepted, 2026-11-27. Supersedes 0014 (environments owned by organizations). Amends 0016 (builds' sources) and 0008 (continuing tasks). Amended by 0020 (tasks can be started directly) and 0022 (a task agent can move into a new build).
 
 ## Context
 - Under 0014, an environment was a name an organization owned, pointing at its latest build. Any source could be built into any name. A task's repository came from whatever build its environment pointed at, so the front agent couldn't say which repository it meant, and rebuilding an environment from local files silently took its repository away.

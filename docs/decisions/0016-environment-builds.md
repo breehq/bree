@@ -1,6 +1,6 @@
 # 0016: Environment builds
 
-**Status:** Accepted, 2026-11-26. Amended by 0019: builds come only from commits fetched from repositories, and uploads of local files are gone. Amended by 0021: a service can be a container from its own image. Builds on 0014 (environments), 0012 (secrets, runtimes) and 0009 (tenancy). Evidence: spikes [0005](../spikes/0005-buildkit-environment-builds.md), [0006](../spikes/0006-warm-postgres.md), [0007](../spikes/0007-content-addressed-upload.md).
+**Status:** Accepted, 2026-11-26. Amended by 0019: builds come only from commits fetched from repositories, and uploads of local files are gone. Amended by 0021: a service can be a container from its own image. Amended by 0022: builds are reused by digest, a push builds what changed, and a task agent builds from its workspace. Builds on 0014 (environments), 0012 (secrets, runtimes) and 0009 (tenancy). Evidence: spikes [0005](../spikes/0005-buildkit-environment-builds.md), [0006](../spikes/0006-warm-postgres.md), [0007](../spikes/0007-content-addressed-upload.md).
 
 ## Context
 - Bree is only as good at development work as the workspaces it works in. A workspace needs the project's toolchain, its dependencies, its services and seeded data, and it must start fast and be the same every time.

@@ -57,6 +57,8 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | **Service images from private registries.** The builder copies images anonymously. | The first private image. Credentials would come from the organization's secrets (0012), used by the builder only. | [0021](decisions/0021-image-services.md) |
 | **Volumes for image services,** and files shared between a service and the workspace. | A service whose data must outlive its container, or that the workspace must read. | [0021](decisions/0021-image-services.md) |
 | **Start order between services** (`after`). | Services that need each other at start. | [0021](decisions/0021-image-services.md) |
+| **Moving a session between harnesses** (Claude Code to Codex). Each harness carries only its own sessions; ACP has no portable session. | A team that wants to switch a running task's harness. | [0022](decisions/0022-agents-change-their-environment.md) |
+| **Moving without copying.** A move fetches history from origin and streams the agent's own work through the core. The workspace could instead live on a `durableDir` volume: suspend the actor, point it at the new build's template with `UpdateActor`, which keeps volumes, and resume. The questions are in the [spikes](spikes/README.md#open-functional-questions). | Moves that carry gigabytes the agent made (build outputs, datasets), or moves too slow for the agent's work. | [0022](decisions/0022-agents-change-their-environment.md) |
 | **Per-service resource limits.** gVisor runs every container under one limit; microVMs would enforce each. | Workspaces on microVMs, or a service that starves its workspace. | [spike 0008](spikes/0008-service-containers.md) |
 
 ## Durability and lifecycle
@@ -64,7 +66,8 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | What | Today | Pick up when |
 |---|---|---|
 | **Builds as durable jobs:** reattaching to a running build's events, retrying after a core restart, cancelling. | A build runs in a core process; a restart fails it ("build again"). Losing the CLI's connection doesn't stop it, but nothing can reattach. | Builds take long enough that people lose them, or the core runs more than one node. Choose the job system deliberately ([data stores](#data-stores)). |
-| **Collecting what nothing uses:** templates, warm tags, images, source blobs, and old conversations' and tasks' actors. Tags need reference counts so a borrowed tag is never deleted. | Nothing is collected. | Storage or Substrate object counts start to matter. |
+| **Builds a task asked for that survive a core restart,** and telling the agent when one is interrupted. | The build fails with the core, and the agent learns it only from `environment_info`. | With builds as durable jobs. |
+| **Collecting what nothing uses:** templates, warm tags, images, source blobs, old conversations' and tasks' actors, and sandboxes a restart orphaned in the middle of a move or a `run_in_environment`. Tags need reference counts so a borrowed tag is never deleted. | Nothing is collected. | Storage or Substrate object counts start to matter. |
 | **Rebuilding warm tags after a Substrate runtime upgrade,** since memory snapshots can degrade to cold boots. | Not detected. | Before the first Substrate upgrade on a live install. |
 | **Deleting an organization's runtime, builds still in use, and organizations.** | None of these can be deleted. | [0012](decisions/0012-org-runtime-and-secrets.md), [0019](decisions/0019-tasks-repositories-environments.md) |
 | **Retention** for agent events (the runner's and the core's copy), audit events and logs. | Kept forever (logs 14 days in dev). | [0015](decisions/0015-observability.md) |
