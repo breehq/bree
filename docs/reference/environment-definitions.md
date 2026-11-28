@@ -108,7 +108,7 @@ A step runs a command on the base image merged with the layers of the steps it `
 - the content of its keyed inputs;
 - the content of its parents' layers.
 
-A step with the same key isn't rerun: its layers are reused. A parent that reruns and produces the same files leaves its children cached.
+A step with the same key isn't rerun: its layers are reused. A parent that reruns and produces the same files leaves its children cached. A result no build has used for 30 days is deleted (the install sets the period), and its step runs again the next time it's needed.
 
 **Inputs outside the key (v1).** `key: false` puts files on disk without putting them in the key. Patterns apply in order and the last one matching a file decides, so list the broad pattern first and the keyed ones after it, as the example does: the `db` step sees the whole repository and reruns only when `db/` changes. This is a bet the author makes: a change to an unkeyed file the step reads leaves a stale result until a keyed file changes or the build is forced.
 

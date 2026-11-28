@@ -74,6 +74,15 @@ up() {
   status
 }
 
+# The builder deletes manifests nothing needs; this reclaims the blobs no
+# manifest references. Run it with no builds in flight.
+registry_gc() {
+  say "registry: collecting blobs no manifest references"
+  docker exec kind-registry registry garbage-collect --delete-untagged /etc/distribution/config.yml 2>&1 | tail -1
+  du="$(docker exec kind-registry du -sh /var/lib/registry | cut -f1)"
+  say "registry: $du"
+}
+
 # Executors' NetworkPolicy only protects them where the network plugin
 # enforces policies: a pod the policy for bree-egress doesn't admit must fail
 # to connect to it.
@@ -142,7 +151,7 @@ YAML
   fi
 
   say "registry: kind-registry requires credentials"
-  if ! docker inspect kind-registry --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -q '^REGISTRY_AUTH=htpasswd$'; then
+  if ! docker inspect kind-registry --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -q '^REGISTRY_STORAGE_DELETE_ENABLED=true$'; then
     local volume
     volume="$(docker inspect kind-registry --format '{{range .Mounts}}{{if eq .Destination "/var/lib/registry"}}{{.Name}}{{end}}{{end}}')"
     [ -n "$volume" ] || die "kind-registry keeps no volume; refusing to recreate it and lose its images"
@@ -152,6 +161,7 @@ YAML
       --network bridge --name kind-registry \
       -v "$volume:/var/lib/registry" -v "$dir/htpasswd:/auth/htpasswd:ro" \
       -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=bree -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd \
+      -e REGISTRY_STORAGE_DELETE_ENABLED=true \
       registry:3 >/dev/null
     docker network connect kind kind-registry
   fi
@@ -400,6 +410,7 @@ case "${1:-}" in
   kubectl) shift; k "$@" ;;
   ate) shift; kubectl ate --context "$CONTEXT" "$@" ;;
   registry-auth) registry_auth ;;
+  registry-gc) registry_gc ;;
   setup) shift; source_tree; (cd "$SRC" && go run ./cmd/ate-setup "$@") ;;
   *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
