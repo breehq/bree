@@ -96,7 +96,7 @@ A step runs a command on the base image merged with the layers of the steps it `
 | `outputs` | **v1**, no | `exclude`: paths, relative to `/`, left out of the step's layer. `/tmp`, `/var/tmp` and `/run` always are. |
 | `tool-cache` | **v1**, no | A tool cache's name. A step that reruns starts from what it left the last time a trusted build ran it (below). |
 | `caches` | v0, no | BuildKit cache mounts. Builds on executors ignore them and say so; use `tool-cache`. |
-| `network` | no | `true` (the default) or `false`. With `true` the step reaches the network through the egress gateway under the organization's policy, and isn't hermetic: pin what you fetch. With `false` it has loopback only, which its services share. |
+| `network` | no | `true` (the default) or `false`. With `true` the step reaches public hosts on ports 80 and 443, through the executor's egress proxy under the build's egress policy, and isn't hermetic: pin what you fetch. With `false` it has loopback only, which its services share. |
 | `timeout` | no | A duration such as `10m`. Default `1h`. |
 
 **What a step sees.** The base image, the layers of every step it needs (directly or through other steps), and its own inputs under `/workspace`. It runs in a container of its own, as root, with its own network namespace.
@@ -166,6 +166,10 @@ Workspaces fork from that snapshot with the services running.
 |---|---|
 | `resources` | `cpu` (cores) and `memory` (`Mi`, `Gi`). Default: the install's. |
 | `capabilities` | Linux capabilities the workspace's processes, command services included, need beyond Substrate's defaults, for example `CHOWN` and `SETUID` for PostgreSQL's setup. |
+
+## Network
+
+A step's network is its own, and it never reaches another step, the executor, the cluster, or any private, loopback, link-local or reserved address. It resolves names through the cluster's DNS. Its connections to ports 80 and 443 go through the executor's egress proxy, which reads the host each is for (the TLS server name or the HTTP `Host`), checks it against the build's egress policy, and connects to an address it resolved itself. A refused connection is reported in the step's log. Other ports are closed unless the install opens them. The install sets the policy (`--step-egress`, any public host by default) and can allow specific internal addresses, such as a package mirror (`--step-allow`).
 
 ## Secrets
 
