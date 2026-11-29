@@ -1,6 +1,6 @@
 # 0016: Environment builds
 
-**Status:** Accepted, 2026-11-26. Amended by 0019: builds come only from commits fetched from repositories, and uploads of local files are gone. Amended by 0021: a service can be a container from its own image. Amended by 0022: builds are reused by digest, a push builds what changed, and a task agent builds from its workspace. Superseded in part by 0023: steps run on Bree's own executors, and BuildKit, its daemons and zot are gone. Builds on 0014 (environments), 0012 (secrets, runtimes) and 0009 (tenancy). Evidence: spikes [0005](../spikes/0005-buildkit-environment-builds.md), [0006](../spikes/0006-warm-postgres.md), [0007](../spikes/0007-content-addressed-upload.md).
+**Status:** Accepted, 2026-11-26. Amended by 0019: builds come only from commits fetched from repositories, and uploads of local files are gone. Amended by 0021: a service can be a container from its own image. Amended by 0022: builds are reused by digest, a push builds what changed, and a task agent builds from its workspace. Superseded in part by 0023: steps run on Bree's own executors, and BuildKit, its daemons and zot are gone. Amended by 0025: a step receives a secret its organization granted, at egress or, in trusted builds, as a file. Builds on 0014 (environments), 0012 (secrets, runtimes) and 0009 (tenancy). Evidence: spikes [0005](../spikes/0005-buildkit-environment-builds.md), [0006](../spikes/0006-warm-postgres.md), [0007](../spikes/0007-content-addressed-upload.md).
 
 ## Context
 - Bree is only as good at development work as the workspaces it works in. A workspace needs the project's toolchain, its dependencies, its services and seeded data, and it must start fast and be the same every time.
@@ -76,7 +76,7 @@ Workspaces fork from that tag with their services already running (spike 0006).
 - The registry serves TLS from a CA that Substrate's workers trust.
 
 ### Secrets and the network
-- **No step receives a secret** (rule 2). A step that needs a credential (a private package registry, a private git dependency) gets it injected at egress, exactly as agents do (0006, 0012).
+- **No step receives a secret** (rule 2). A step that needs a credential (a private package registry, a private git dependency) gets it injected at egress, exactly as agents do (0006, 0012). Amended by 0025: egress credentials, and mounted secrets in trusted builds.
 - **Steps run with an egress policy** generated from the organization's policy and the definition. Network access makes a step non-hermetic, so definitions should pin what they fetch, for example with lockfiles.
 
 ### Tenancy

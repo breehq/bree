@@ -54,7 +54,6 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | What | Today | Details |
 |---|---|---|
 | **The `vm` isolation tier:** executor pods under a VM runtime class (Kata on KVM nodes), one organization per pod, and where each organization's layer cache lives on those nodes. | Privileged executor pods on shared nodes: fine for one organization's install. | [0023](decisions/0023-build-executor.md) |
-| **Credentials for steps,** such as a private package registry's, injected by the executor's egress proxy (TLS interception with the organization's CA trusted in step containers), and an egress policy each organization sets. | Steps reach public hosts only, through the proxy, under the install's policy. | [0023](decisions/0023-build-executor.md) |
 | **Registry tokens per organization,** so an executor can read and write only its organization's repositories, and TLS. Built with the `vm` tier: in the privileged tier a step that escapes is root on a node, which holds pull credentials anyway. | The registry requires credentials: the builder and executors use one, nodes pull with it through a credential provider plugin, and steps can't reach the registry. Plain HTTP in dev (Substrate allows that only from localhost registries). | [0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md) |
 | **A production Substrate role** that can create atespaces, templates, actors and tags, and nothing more. | In dev the core is Substrate's bootstrap owner. | [0012](decisions/0012-org-runtime-and-secrets.md) |
 | **The router's Ed25519 client-certificate gap,** fixed upstream or bridged by a sidecar. | `dev/router-bridge` in dev. | bree-core `docs/first-slice.md`, [reference/substrate.md](reference/substrate.md) |
@@ -65,7 +64,6 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | What | Why it waits | Details |
 |---|---|---|
 | **Reading `docker-compose.yml`** into image services: image, command, environment, healthcheck as `ready`, refusing `build:`, privileged containers, host mounts and custom networks with a reason. | Image services first; then the first team with a Compose file. | [0021](decisions/0021-image-services.md) |
-| **Service images from private registries.** The builder copies images anonymously. | The first private image. Credentials would come from the organization's secrets (0012), used by the builder only. | [0021](decisions/0021-image-services.md) |
 | **Volumes for image services,** and files shared between a service and the workspace. | A service whose data must outlive its container, or that the workspace must read. | [0021](decisions/0021-image-services.md) |
 | **Start order between services** (`after`). | Services that need each other at start. A step already starts its services in the order it lists them. | [0021](decisions/0021-image-services.md) |
 | **Moving a session between harnesses** (Claude Code to Codex). Each harness carries only its own sessions; ACP has no portable session. | A team that wants to switch a running task's harness. | [0022](decisions/0022-agents-change-their-environment.md) |
@@ -73,6 +71,11 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | **Per-service resource limits.** gVisor runs every container under one limit; microVMs would enforce each. | Workspaces on microVMs, or a service that starves its workspace. | [spike 0008](spikes/0008-service-containers.md) |
 | **Docker inside steps,** for teams whose setup is a Compose file of their own images. Image services cover official images. | A team whose services are images they build. | [0023](decisions/0023-build-executor.md) |
 | **Combining a service's data from two branches of the graph.** Refused: two databases' files can't be merged. A step could instead restore one branch's data and replay the other's step. | A definition that needs it. | [0023](decisions/0023-build-executor.md) |
+| **Short-lived credentials for steps by federation** (OIDC tokens a step trades with a cloud or registry), instead of stored secrets. | A team whose cloud or registry accepts federated identity. | [0025](decisions/0025-build-secrets.md) |
+| **Git dependencies through the git gateway,** as the build's principal, instead of a stored token. | A private git dependency that a stored token can't serve well. | [0025](decisions/0025-build-secrets.md) |
+| **Telling a task agent about a build an owner approved.** The approval starts a new build of the task's source; the agent isn't told. | A task that waits on an approved build. | [0025](decisions/0025-build-secrets.md) |
+| **MCP tools for secrets:** list them and their grants, never values. | An agent that needs to know which secrets exist. | [0025](decisions/0025-build-secrets.md) |
+| **An organization's own step egress policy.** Steps reach any public host by the install's policy. | An organization that wants to narrow it. | [0023](decisions/0023-build-executor.md) |
 
 ## Durability and lifecycle
 

@@ -257,6 +257,16 @@ started and ready, warm script run), and suspends and tags it. Workspaces
 fork from that tag, so they start with their services running and their data
 seeded.
 
+**Secrets in builds** ([ADR 0025](decisions/0025-build-secrets.md)). An
+organization's secrets carry grants: added at egress for named hosts, mounted
+in steps that list them, or used to pull images. With each build's request,
+the core sends what its grants allow, and the builder holds that in memory for
+the build alone. The executor's egress proxy adds credentials to steps' HTTPS
+requests, behind a CA of the step's own, so steps never hold them. Only
+default-branch builds that no task started receive mounted secrets, unless an
+owner approves a build. A step's key covers a secret's version, never its
+value, and a step that leaves a mounted value in its output or log fails.
+
 ### Harnesses
 
 Claude Code and Codex run behind ACP adapters. A future harness of our own is

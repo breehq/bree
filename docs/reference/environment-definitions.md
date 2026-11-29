@@ -99,6 +99,7 @@ A step runs a command on the base image merged with the layers of the steps it `
 | `tool-cache` | no | A tool cache's name. A step that reruns starts from what it left the last time a trusted build ran it (below). |
 | `network` | no | `true` (the default) or `false`. With `true` the step reaches public hosts on ports 80 and 443, through the executor's egress proxy under the build's egress policy, and isn't hermetic: pin what you fetch. With `false` it has loopback only, which its services share. |
 | `timeout` | no | A duration such as `10m`. Default `1h`. |
+| `secrets` | no | Names of the organization's secrets the step reads, each a file at `/run/secrets/<name>` for this step alone. Only default-branch builds receive them (see [Secrets](#secrets)). Their names and versions are in the key, never their values. |
 
 **What a step sees.** The base image, the layers of every step it needs (directly or through other steps), and its own inputs under `/workspace`. It runs in a container of its own, as root, with its own network namespace.
 
@@ -178,7 +179,13 @@ A step's network is its own, and it never reaches another step, the executor, th
 
 ## Secrets
 
-Definitions never contain secrets, and steps never receive them. Steps can reach only public hosts without credentials; credentials for steps through the executor's egress proxy are open in ADR 0023. See ADR 0012.
+Definitions never contain secrets. An owner stores them in Bree (`bree secrets set`), each with a grant saying what may use it ([ADR 0025](../decisions/0025-build-secrets.md)):
+
+- **At egress** (`--egress-host`, with `--header` or `--username`): the executor's egress proxy adds the secret to steps' HTTPS requests to those hosts. Steps never see it, and definitions don't name it. Each step trusts a CA of its own, through `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT` and `NODE_EXTRA_CA_CERTS`; a tool that ignores them can't use the credential.
+- **Mounted** (`--mount`): a step that lists it in `secrets` reads it from `/run/secrets/<name>`. Only builds of the repository's default branch that no task started receive it; any other build fails at that step unless it can reuse a recorded result, and an owner can approve it: `bree builds approve <build> --secret <name>`. A step that prints a mounted secret, or leaves it in its layer or a service's data, fails, and its result isn't kept.
+- **For images** (`--registry`): the builder pulls base and service images from that registry with it.
+
+A grant can limit a secret to some repositories (`--repository`), and egress and image secrets can go to builds of any branch or task (`--any-ref`). Logs mask every secret a step received. Every release, mount and use is audited.
 
 ## Validation
 

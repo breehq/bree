@@ -1,6 +1,6 @@
 # 0021: Services from container images
 
-**Status:** Accepted, 2026-11-27. Amends 0016 (environment definitions). Evidence: [spike 0008](../spikes/0008-service-containers.md).
+**Status:** Accepted, 2026-11-27. Amends 0016 (environment definitions). Amended by 0025: images from private registries. Evidence: [spike 0008](../spikes/0008-service-containers.md).
 
 ## Context
 - Teams describe their services as container images: a database, a cache, a queue, often in a `docker-compose.yml`. An environment could only run a service as a command in the workspace, so a team had to rewrite each one as install steps.
