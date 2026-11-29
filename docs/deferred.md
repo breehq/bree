@@ -31,7 +31,7 @@ branches and pull requests are modeled.
 
 | What | Why it waits | Details |
 |---|---|---|
-| **Context from people who aren't principals.** Messages from unlinked people, people in shared channels and other apps reach the agent only as catch-up context when Bree is first mentioned in a thread. | When a team uses Bree in threads with them. | [0024](decisions/0024-slack.md) |
+| **Context from people who aren't principals.** Messages from unlinked people, people in shared channels and other apps reach the agent only as catch-up context, when someone mentions Bree. | When a team uses Bree in threads with them. | [0024](decisions/0024-slack.md) |
 | **Audience checks.** Who can see a Slack conversation isn't computed, so nothing stops content moving from a private thread to a public one. | With Slack tools for agents. | [0024](decisions/0024-slack.md) |
 | **Slack tools for agents:** reading another thread, searching, reacting. | When a task needs them. | [0024](decisions/0024-slack.md) |
 | **Rate-limit budgets** per workspace and method tier. Each call waits out its own limit, for up to 30 seconds. | When a busy workspace hits limits. | [0024](decisions/0024-slack.md) |

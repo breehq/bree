@@ -50,14 +50,18 @@
 - **People from another workspace in a shared channel** are ignored. They aren't principals, and their messages don't reach an agent.
 
 ### A thread is a conversation
-- **A conversation starts when someone mentions Bree in a channel, or writes to her in a DM or group DM.** Its thread is the conversation (`slack_threads`). Bree always replies in the thread.
-- **Bree follows a thread once she's in it.**
-  - Every later message in the thread reaches the front agent.
-  - A message is marked as not addressed to her unless it mentions her or is in a DM or group DM.
-  - The front agent answers those only when it's needed. Otherwise it replies with exactly `NO_REPLY`, and nothing is posted.
-- **When Bree is mentioned partway through a thread,** the earlier messages come with the first one as context, paginated and capped.
-- **Chatter in threads Bree isn't in is never recorded.**
-- **An edit** that adds a mention of Bree counts as a new mention. Other edits change nothing.
+- **Only a mention reaches Bree.** A message reaches the front agent only when it mentions her, in a channel, a group DM or a thread she's already in. In a DM with her alone, every message is for her.
+  - Every agent run costs model time, so nothing else is sent to an agent.
+  - Every other message is dropped without being recorded.
+- **The first mention in a thread starts a conversation.** The thread is the conversation (`slack_threads`), and Bree always replies in it.
+- **Each mention catches up.** A thread keeps the latest message Bree took in (`seen_ts`). A mention brings the thread's messages since then as context, before the mention itself:
+  - read with `conversations.replies` between that message and the mention, paginated;
+  - Bree's own posts left out, since the conversation already has them;
+  - each message labeled with its author, marked when it's from an app or another workspace;
+  - capped at the latest 200 messages and 40,000 characters, saying how many were left out, or that the thread was too long to read in full;
+  - framed as background, followed by the mentioner's message.
+- **A mention from someone Bree can't act for** (unlinked, or not a member) doesn't move the thread's catch-up point, so it reaches the next mention as context.
+- **An edit** that adds a mention of Bree counts as a new mention. Other edits change nothing. This is why the app still subscribes to the `message.*` events.
 - **A deleted message's text** is removed from the conversation. The audit log keeps that it existed.
 - **The sender of each message is its principal.** Tool authority comes only from the principal of the message a run acts on (0020), never from earlier context.
 
@@ -84,7 +88,7 @@
   - The core posts it as Slack's `markdown_text`.
   - `@here`, `@channel`, `@everyone` and group mentions are neutralized, so a reply can't ping a whole channel.
   - Text past Slack's limit is cut, closing an open code block, with a note.
-- **A reply streams while the agent writes** (`chat.startStream` / `appendStream` / `stopStream`), once enough text exists to rule out `NO_REPLY`.
+- **A reply streams while the agent writes** (`chat.startStream` / `appendStream` / `stopStream`).
   - When the run ends, the run's log decides the final text.
   - A reply that couldn't stream is posted whole.
   - When the reply is posted, the 👀 comes off the messages that run took in.
@@ -102,10 +106,11 @@
 
 ## Consequences
 - A team can work with Bree entirely in Slack. Someone new links their account once, from the link Bree sends them privately.
-- **Following a thread** means the app subscribes to messages in every channel it's in. Messages outside Bree's threads are dropped without being stored.
+- **The app receives every message in every channel it's in,** to see edits that add a mention. The core drops everything that isn't a mention without storing it, so only mentions cost agent time.
+- **People talk among themselves in a thread for free.** Bree reads what they said only when someone mentions her.
 - **A connection's identities are per workspace.** A person in two workspaces links each one.
 - **Not built yet:**
-  - **External context.** Messages from people in shared channels, unlinked people and other apps reach the agent only through catch-up context.
+  - **External context.** Messages from people in shared channels, unlinked people and other apps reach the agent only as catch-up context.
   - **Audience checks.** Who can see a conversation isn't computed or enforced when content moves between conversations; that waits for tools that read Slack.
   - **Slack tools for agents.** No tools for reading other threads or searching.
   - **Install-wide rate-limit budgets.** Each call waits out a rate limit, up to 30 seconds.
