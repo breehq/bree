@@ -79,6 +79,14 @@ up() {
 registry_gc() {
   say "registry: collecting blobs no manifest references"
   docker exec kind-registry registry garbage-collect --delete-untagged /etc/distribution/config.yml 2>&1 | tail -1
+  # The registry's blob descriptor cache still lists deleted blobs: HEAD
+  # answers for them, a push skips them and a pull reads nothing.
+  docker restart kind-registry >/dev/null
+  local i
+  for i in $(seq 1 30); do
+    curl -s -o /dev/null "http://localhost:$KIND_REGISTRY_PORT/v2/" && break
+    sleep 1
+  done
   du="$(docker exec kind-registry du -sh /var/lib/registry | cut -f1)"
   say "registry: $du"
 }

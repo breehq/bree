@@ -61,6 +61,10 @@ In the organization's repository in Bree's registry:
 
 The registry is the cache index. The builder keeps no database of results, so it can scale to zero too.
 
+The builder deletes the manifests of results nothing uses; the registry's own collection then reclaims blobs no manifest references, including the layers of steps' inputs, which the builder makes again for each build that needs them. A registry that caches blob descriptors must drop that cache after collecting (the reference registry is restarted), or it reports deleted blobs as present and pushes skip them.
+
+Every step's outcome is a log line with its key, duration, time waiting for an executor and attempts, and a step that reruns logs why: what changed in its key since it last ran in that environment ([ADR 0015](0015-observability.md)). Cache hit rates and step times are queries over those lines.
+
 ### Scheduling and scaling to zero
 - **The builder plans and schedules,** the executor runs. The builder parses definitions, computes keys, looks results up, and sends the misses to executors in dependency order, in parallel where the graph allows.
 - **Executors are pods the builder creates** through the Kubernetes API, leased to one organization at a time. An organization with nothing to build has none. An executor idle for a while is deleted.
