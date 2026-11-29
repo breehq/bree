@@ -19,14 +19,15 @@
 - **A push builds what changed.** On a push to a branch of a connected repository, the core fetches it and builds each environment whose digest has no build yet, as Bree, so the tasks that start on it don't wait.
 
 ### Task agents change their environment
-Task agents get five tools:
+Task agents get four tools:
 - **`validate_environment`** checks the workspace's definitions as they are, with the builder's parser.
 - **`build_environment`** builds one of them from the workspace as it is: every file git tracks, with uncommitted changes. The core copies them from the sandbox to the builder; nothing is committed or pushed. The tool returns at once with the build; the outcome reaches the agent as a message from the core, at the end or in the middle of its work.
-- **`run_in_environment`** runs a command in a throwaway sandbox of a ready build, holding a copy of the workspace, and reports the exit code and output the same way. The agent can run its tests in a new environment before it moves.
 - **`environment_info`** says what the workspace was built from, what the task's branch defines now and whether that's the same, and the builds the task asked for.
 - **`move_to_environment`** moves the agent into a new sandbox of a ready build of the task's repository.
 
 The core decides nothing about when to change. Agents decide; people ask them to (`bree tasks say <id> "move to the latest demo build"`).
+
+**An agent that changed its environment moves into the new build and checks the change there.** What it checks is what it then works in. There's no separate trial sandbox: a move is already safe (below), and an environment that turns out worse is left by moving back to the build the agent came from.
 
 ### Moving
 - **The move happens when the agent's run ends,** so the session is complete. Asking for it in the middle of a run only records it.
