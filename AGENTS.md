@@ -63,6 +63,12 @@ task there that fetches that page, then steers the task directly and starts
 one without a conversation. Run it after changes that touch builds,
 sandboxes or the core's orchestration.
 
+Slack ([ADR 0024](docs/decisions/0024-slack.md)) is tested in the
+`bree-bot-dev` workspace: `bree slack app create` with an app configuration
+token, then `bree slack connect` and `bree slack link`. Slack delivers events
+to `BREE_WEBHOOK_URL`, and its OAuth redirects go to `BREE_PUBLIC_URL`, which
+must be HTTPS.
+
 ### Working across repos
 
 1. **Know which repo you're in.** `cd` into the project before running `git`.

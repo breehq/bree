@@ -79,6 +79,8 @@ component that holds credentials.
   normalizes the event into an internal `Message`, and acknowledges within
   milliseconds (for example with a 👀 reaction) so humans never wait in
   silence.
+  Slack's is built ([ADR 0024](decisions/0024-slack.md)): one app per
+  install, a workspace per organization, and a thread as a conversation.
 - **Conversations and routing.** A conversation is a thread on a surface. The
   router decides, in code, whether a message starts a session, continues one,
   answers an approval or should be ignored.

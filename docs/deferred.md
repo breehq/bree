@@ -27,6 +27,18 @@ branches and pull requests are modeled.
 | **A provider besides GitHub for sign-in** (OIDC, email codes). Until then, GitHub is required in practice. | Before anyone outside us installs Bree. | [0011](decisions/0011-people-and-sign-in.md) |
 | **How a production operator gets the setup code.** It's announced on the console, but it carries a secret, so the JSON logs withhold it, and in production the console is JSON. Likely a release command that issues one. | Before the first production install. | [0011](decisions/0011-people-and-sign-in.md), [0015](decisions/0015-observability.md) |
 
+## Slack
+
+| What | Why it waits | Details |
+|---|---|---|
+| **Context from people who aren't principals.** Messages from unlinked people, people in shared channels and other apps reach the agent only as catch-up context when Bree is first mentioned in a thread. | When a team uses Bree in threads with them. | [0024](decisions/0024-slack.md) |
+| **Audience checks.** Who can see a Slack conversation isn't computed, so nothing stops content moving from a private thread to a public one. | With Slack tools for agents. | [0024](decisions/0024-slack.md) |
+| **Slack tools for agents:** reading another thread, searching, reacting. | When a task needs them. | [0024](decisions/0024-slack.md) |
+| **Rate-limit budgets** per workspace and method tier. Each call waits out its own limit, for up to 30 seconds. | When a busy workspace hits limits. | [0024](decisions/0024-slack.md) |
+| **Opening files** attached in Slack. The agent is told their names. | When a team asks. | [0024](decisions/0024-slack.md) |
+| **Several organizations in one workspace,** with channels mapped to organizations. | When a company asks. | [0024](decisions/0024-slack.md) |
+| **A Slack app per organization** for self-hosters who bring their own. | When someone asks. | [0024](decisions/0024-slack.md) |
+
 ## MCP
 
 | What | Why it waits | Details |
