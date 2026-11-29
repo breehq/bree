@@ -1,6 +1,6 @@
 # Environment definitions (`.bree/environments/*.yml`)
 
-An environment definition describes a workspace: how to build it, which services run in it, and how they're seeded. Decisions and reasons are in [ADR 0016](../decisions/0016-environment-builds.md), [ADR 0021](../decisions/0021-image-services.md) for services from images, and [ADR 0023](../decisions/0023-build-executor.md) for steps with services. This page is the format, versions 0 and 1. Version 1 adds what's marked **v1**; everything else is the same in both.
+An environment definition describes a workspace: how to build it, which services run in it, and how they're seeded. Decisions and reasons are in [ADR 0016](../decisions/0016-environment-builds.md), [ADR 0021](../decisions/0021-image-services.md) for services from images, and [ADR 0023](../decisions/0023-build-executor.md) for steps with services.
 
 ## Layout
 
@@ -74,7 +74,7 @@ workspace:
 
 | Field | Required | Meaning |
 |---|---|---|
-| `version` | yes | The format version: `0` or `1`. |
+| `version` | yes | The format version: `1`. |
 | `base` | yes | The image every step starts from. Must be pinned by digest (`name@sha256:…`). |
 | `env` | no | Environment variables for every step, the warm stage and the workspace. Never secrets: see [Secrets](#secrets). |
 | `steps` | yes | The build graph: a map from step name to [step](#steps). |
@@ -90,14 +90,13 @@ A step runs a command on the base image merged with the layers of the steps it `
 |---|---|---|
 | `run` | yes | A shell script, run with `sh -e`: it stops at the first command that fails. |
 | `needs` | no | Steps whose layers this step builds on. The graph must be acyclic. |
-| `inputs` | no | Globs (`*`, `**`, `{a,b}`, a leading `!` to exclude; later patterns win) naming the source files the step sees, under `/workspace`. A directory matches recursively. **v1:** an entry can be `{path, key: false}`: the files are on disk but not in the key (below). |
+| `inputs` | no | Globs (`*`, `**`, `{a,b}`, a leading `!` to exclude; later patterns win) naming the source files the step sees, under `/workspace`. A directory matches recursively. An entry can be `{path, key: false}`: the files are on disk but not in the key (below). |
 | `env` | no | Variables for this step only, added to the top-level `env`. |
-| `services` | **v1**, no | Services to run beside the step while its command runs (below). |
-| `outputs` | **v1**, no | `exclude`: paths, relative to `/`, left out of the step's layer. `/tmp`, `/var/tmp` and `/run` always are. |
-| `cache` | **v1**, no | `false` runs the step every build; `{ttl: 7d}` uses a recorded result only while it's younger than that (`m`, `h` or `d`), for steps that fetch something that moves. Neither changes the key: a rerun that makes the same files leaves the step's children cached. |
-| `resources` | **v1**, no | `cpu` (cores) and `memory` (`Mi`, `Gi`) the step needs. It runs on an executor of that size, with those limits; steps without it get the install's default. Not part of the key. |
-| `tool-cache` | **v1**, no | A tool cache's name. A step that reruns starts from what it left the last time a trusted build ran it (below). |
-| `caches` | v0, no | Refused: these were cache mounts of an earlier engine. Use `tool-cache` (v1). |
+| `services` | no | Services to run beside the step while its command runs (below). |
+| `outputs` | no | `exclude`: paths, relative to `/`, left out of the step's layer. `/tmp`, `/var/tmp` and `/run` always are. |
+| `cache` | no | `false` runs the step every build; `{ttl: 7d}` uses a recorded result only while it's younger than that (`m`, `h` or `d`), for steps that fetch something that moves. Neither changes the key: a rerun that makes the same files leaves the step's children cached. |
+| `resources` | no | `cpu` (cores) and `memory` (`Mi`, `Gi`) the step needs. It runs on an executor of that size, with those limits; steps without it get the install's default. Not part of the key. |
+| `tool-cache` | no | A tool cache's name. A step that reruns starts from what it left the last time a trusted build ran it (below). |
 | `network` | no | `true` (the default) or `false`. With `true` the step reaches public hosts on ports 80 and 443, through the executor's egress proxy under the build's egress policy, and isn't hermetic: pin what you fetch. With `false` it has loopback only, which its services share. |
 | `timeout` | no | A duration such as `10m`. Default `1h`. |
 
@@ -111,13 +110,13 @@ A step runs a command on the base image merged with the layers of the steps it `
 
 A step with the same key isn't rerun: its layers are reused. A parent that reruns and produces the same files leaves its children cached. A result no build has used for 30 days is deleted (the install sets the period), and its step runs again the next time it's needed.
 
-**Inputs outside the key (v1).** `key: false` puts files on disk without putting them in the key. Patterns apply in order and the last one matching a file decides, so list the broad pattern first and the keyed ones after it, as the example does: the `db` step sees the whole repository and reruns only when `db/` changes. This is a bet the author makes: a change to an unkeyed file the step reads leaves a stale result until a keyed file changes or the build is forced.
+**Inputs outside the key.** `key: false` puts files on disk without putting them in the key. Patterns apply in order and the last one matching a file decides, so list the broad pattern first and the keyed ones after it, as the example does: the `db` step sees the whole repository and reruns only when `db/` changes. This is a bet the author makes: a change to an unkeyed file the step reads leaves a stale result until a keyed file changes or the build is forced.
 
-**Services in steps (v1).** A step's `services` start before its command, in the order listed, each waited for by its `ready` or `port`. They stop once the command has exited, gracefully: an image service gets its image's stop signal (Postgres's image asks for a fast shutdown), then 10 seconds, then SIGKILL. Only then is anything captured. Command services run in the step's container; image services run in their own, in the step's network namespace, reachable on localhost.
+**Services in steps.** A step's `services` start before its command, in the order listed, each waited for by its `ready` or `port`. They stop once the command has exited, gracefully: an image service gets its image's stop signal (Postgres's image asks for a fast shutdown), then 10 seconds, then SIGKILL. Only then is anything captured. Command services run in the step's container; image services run in their own, in the step's network namespace, reachable on localhost.
 
-**Service data (v1).** An image service with `data` keeps that directory. When a step runs the service, the directory starts from what the step's ancestors left there and its changes become a layer of their own. The workspace's service starts from the data of the steps `warm.needs` names. A step can't combine one service's data from two branches of the graph that don't build on each other.
+**Service data.** An image service with `data` keeps that directory. When a step runs the service, the directory starts from what the step's ancestors left there and its changes become a layer of their own. The workspace's service starts from the data of the steps `warm.needs` names. A step can't combine one service's data from two branches of the graph that don't build on each other.
 
-**Tool caches (v1).** A tool cache is an initial layer and up to three increments. A step that reruns starts from its cache's layers, so `bundle install` or `npm ci` only does what changed; its result keeps those layers below its own. Only builds of the repository's default branch write a cache, every build reads it, and a cache expires after 48 hours or once its increments run out, starting again from its initial layer. A tool cache never decides whether a step runs. An owner can evict one (`bree environments tool-caches evict <name>`) so the next trusted build starts it afresh; it's audited.
+**Tool caches.** A tool cache is an initial layer and up to three increments. A step that reruns starts from its cache's layers, so `bundle install` or `npm ci` only does what changed; its result keeps those layers below its own. Only builds of the repository's default branch write a cache, every build reads it, and a cache expires after 48 hours or once its increments run out, starting again from its initial layer. A tool cache never decides whether a step runs. An owner can evict one (`bree environments tool-caches evict <name>`) so the next trusted build starts it afresh; it's audited.
 
 **Why a step ran.** A step that runs instead of using a recorded result says why in its log, as `[bree] runs because …`: the input files added, changed or removed, or which of its fields, services, base or parents' layers changed since it last ran in that environment; or that it was forced, isn't cached, or its result expired or was collected.
 
@@ -139,7 +138,7 @@ A service is long-running: a command run in the workspace (`run`), or a containe
 | `env` | both | Variables for the service. |
 | `ready` | both | A command, run in the workspace, that exits 0 once the service is ready. |
 | `port` | both | A port on localhost that accepts connections once the service is ready. |
-| `data` | **v1**, image services | An absolute path in the service's container that steps running it keep (above). |
+| `data` | image services | An absolute path in the service's container that steps running it keep (above). |
 
 Every service needs `ready`, `port` or both. Readiness is polled for up to 2 minutes.
 
@@ -151,7 +150,7 @@ Every service needs `ready`, `port` or both. Readiness is polled for up to 2 min
 
 ### Warm
 
-The warm stage turns the built image into a running workspace. In version 1, seeding belongs in steps, so the warm stage's command is usually empty or a check:
+The warm stage turns the built image into a running workspace. Seeding belongs in steps, so the warm stage's command is usually empty or a check:
 1. It starts the command services it lists in a sandbox; image services start with the sandbox.
 2. It waits until each of those, and every image service, is ready.
 3. It runs its command.
@@ -179,7 +178,7 @@ A step's network is its own, and it never reaches another step, the executor, th
 
 ## Secrets
 
-Definitions never contain secrets, and steps never receive them. A step that needs a credential, such as a private package registry, reaches it through the egress gateway, which injects the organization's credential into matching requests. See ADR 0012.
+Definitions never contain secrets, and steps never receive them. Steps can reach only public hosts without credentials; credentials for steps through the executor's egress proxy are open in ADR 0023. See ADR 0012.
 
 ## Validation
 
@@ -191,4 +190,4 @@ Definitions never contain secrets, and steps never receive them. A step that nee
 - missing or cyclic `needs`;
 - services named by `warm` or a step that aren't defined;
 - `data` on a command service, or a relative `data` path;
-- version 1 fields in a version 0 definition.
+- a `version` other than 1.

@@ -92,7 +92,7 @@ The executor's code is the same in every tier; the tier decides the pod's runtim
 - **The warm stage shrinks to boot and snapshot:** start the services on their data, wait until they're ready, run an optional last command, and tag the snapshot. The expensive work is cached in layers, so a changed environment warms in seconds. Workspaces still fork from a running snapshot.
 
 ### Definitions
-The format gets a new version, 1. Version 0 keeps working until every definition we know of has moved: the builder runs it as the same graph, with every input keyed and the warm command run as before. Its `caches`, which were the old engine's cache mounts, are refused in favor of `tool-cache`.
+The format is version 1, the only version the builder reads.
 
 ### What stays from 0016
 `.bree/` and one file per environment; sources by content (and git refs, and workspace archives from 0022); the registry and per-organization repositories; no secrets in steps; tenancy; the warm snapshot.
