@@ -8,7 +8,7 @@
 #   bin/dev setup    Substrate's ate-setup against the dev cluster (e.g. setup deploy demo counter)
 #   bin/dev secret   paste a dev secret without echoing it (e.g. secret claude-oauth-token)
 #   bin/dev egress   build bree-egress and deploy it to the cluster
-#   bin/dev builder  deploy environment builds: zot, BuildKit and bree-builder (ADR 0016)
+#   bin/dev builder  deploy environment builds: bree-builder and its executors (ADR 0023)
 #   bin/dev observability  deploy log collection and VictoriaLogs (ADR 0015)
 #   bin/dev logs     query the cluster's logs: bin/dev logs '<LogsQL>' [limit]
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
@@ -228,14 +228,14 @@ egress() {
 LOGS_PORT=19428
 BUILDER_PORT=18447
 
-# Environment builds: zot and BuildKit (dev/builds.yaml), then bree-builder from builder/.
+# Environment builds: bree-builder from builder/, which creates executor pods.
 # Images go to the kind registry, which Substrate's workers reach as localhost:5001.
 builder() {
   need docker kubectl
   [ -d "$(repo_dir builder)" ] || die "the builder repo is missing (run bin/bootstrap)"
   local agent="$(repo_dir substrate)/.dev-agent-layer"
   [ -s "$agent" ] || die "no agent layer yet: run bin/dev-deploy in substrate/"
-  k apply -f "$ROOT/dev/builds.yaml" >/dev/null
+  k create namespace bree-system --dry-run=client -o yaml | k apply -f - >/dev/null
   say "build and push bree-builder and bree-executor"
   docker build -q -t "$REGISTRY/bree-builder:dev" "$(repo_dir builder)" >/dev/null
   docker push -q "$REGISTRY/bree-builder:dev" >/dev/null
@@ -245,16 +245,12 @@ builder() {
   digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-builder:dev")"
   executor="$(docker inspect --format '{{index .RepoDigests 0}}' "$REGISTRY/bree-executor:dev")"
   sed -e "s|\${IMAGE}|$REGISTRY/bree-builder@${digest##*@}|" \
-      -e "s|\${BUILDKIT}|tcp://buildkitd.bree-system.svc:1234|" \
       -e "s|\${PUSH_PREFIX}|kind-registry:5000|" \
       -e "s|\${PULL_PREFIX}|localhost:$KIND_REGISTRY_PORT|" \
-      -e "s|\${CACHE_PREFIX}|zot.bree-system.svc:5000|" \
       -e "s|\${AGENT_LAYER}|$(sed "s|^localhost:$KIND_REGISTRY_PORT|kind-registry:5000|" "$agent")|" \
       -e "s|\${INSECURE}|true|" \
-      -e "s|\${ENGINE}|${BREE_DEV_ENGINE:-executors}|" \
       -e "s|\${EXECUTOR_IMAGE}|localhost:$KIND_REGISTRY_PORT/bree-executor@${executor##*@}|" \
     "$(repo_dir builder)/deploy/bree-builder.yaml" | k apply -f - >/dev/null
-  k -n bree-system rollout status statefulset/buildkitd --timeout=180s >/dev/null
   k -n bree-system rollout status statefulset/bree-builder --timeout=180s >/dev/null
   netpol_enforced
   # A port-forward stays bound to the replaced pod; its loop in `core` starts a fresh one.

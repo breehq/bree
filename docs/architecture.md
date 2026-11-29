@@ -59,7 +59,7 @@ in [decisions/](decisions/).
                           ├── ateapi (gRPC): create / resume / suspend / tag
                           │                                              ▼
                           │                          GitHub, model APIs, package registries, ...
-                          └── bree-builder ─▶ executor pods ─▶ registry (zot) ─▶ workspace images
+                          └── bree-builder ─▶ executor pods ─▶ registry ─▶ workspace images
                               (sources by content)               (pulled by Substrate's workers)
 ```
 
