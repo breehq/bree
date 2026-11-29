@@ -161,6 +161,11 @@ func routerCert(ctx context.Context, cs *kubernetes.Clientset) (string, []byte, 
 	return chain, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), nil
 }
 
+// Readers may be using the old file, so each is replaced whole.
 func write(dir, name string, data []byte) error {
-	return os.WriteFile(filepath.Join(dir, name), data, 0o600)
+	tmp := filepath.Join(dir, "."+name+".new")
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(dir, name))
 }

@@ -12,6 +12,7 @@
 #   bin/dev observability  deploy log collection and VictoriaLogs (ADR 0015)
 #   bin/dev logs     query the cluster's logs: bin/dev logs '<LogsQL>' [limit]
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
+#   bin/dev core-identity  renew the core's identity now (bin/dev core renews it every 6h)
 #   bin/dev core-down  stop the port-forwards
 #   bin/dev sandbox  build the sandbox image and agent layer (the substrate repo's bin/dev-deploy)
 #   bin/dev smoke    build a connected repository's demo environment and check a task's warm workspace (dev/smoke.sh)
@@ -320,10 +321,14 @@ core_down() {
 # Service that lets sandboxes reach the core in this VM. Safe to re-run.
 core() {
   need go kubectl
-  say "core identity (.dev/core-identity)"
-  (cd "$ROOT/dev/core-identity" && CGO_ENABLED=0 go run . -context "$CONTEXT" -out "$DEV/core-identity" 2> >(grep -v '^I[0-9]' >&2))
+  (cd "$ROOT/dev/core-identity" && CGO_ENABLED=0 go build -o "$DEV/bin/core-identity" .)
+  core_identity
   core_down
   mkdir -p "$RUN"
+  # The identity's tokens and certificate last 24h; renewing them every 6h keeps a running core working.
+  setsid bash -c "while sleep 21600; do '$ROOT/bin/dev' core-identity >>'$RUN/core-identity.log' 2>&1; done" </dev/null >/dev/null 2>&1 &
+  echo $! > "$RUN/pf-core-identity.pid"
+  say "core identity renews every 6h (.dev/run/core-identity.log)"
   for fw in $FORWARDS; do
     svc="${fw%%:*}" port="${fw##*:}"
     setsid bash -c "while true; do kubectl --context '$CONTEXT' -n ate-system port-forward svc/$svc $port:443 >/dev/null 2>&1; sleep 1; done" </dev/null >/dev/null 2>&1 &
@@ -360,8 +365,13 @@ ports: [{name: http, port: $CORE_PORT}]
 endpoints: [{addresses: ["$addr"]}]
 YAML
   say "Service core.bree-dev.svc → $addr:$CORE_PORT"
-  core_kube_identity
   ship_core_logs
+}
+
+core_identity() {
+  say "core identity (.dev/core-identity)"
+  "$DEV/bin/core-identity" -context "$CONTEXT" -out "$DEV/core-identity" 2> >(grep -v '^I[0-9]' >&2)
+  core_kube_identity
 }
 
 # The core checks bree-egress's token with a TokenReview, as its own service account.
@@ -381,7 +391,8 @@ subjects: [{kind: ServiceAccount, name: bree-core, namespace: bree-system}]
 YAML
   k config view --raw --minify -o jsonpath='{.clusters[0].cluster.server}' > "$dir/kube-api-url"
   k config view --raw --minify -o jsonpath='{.clusters[0].cluster.certificate-authority-data}' | base64 -d > "$dir/kube-ca.pem"
-  (umask 077; k -n bree-system create token bree-core --duration=24h > "$dir/kube.token")
+  (umask 077; k -n bree-system create token bree-core --duration=24h > "$dir/kube.token.new")
+  mv "$dir/kube.token.new" "$dir/kube.token"
   say "core service account bree-system/bree-core (TokenReview; token lasts 24h)"
 }
 
@@ -401,6 +412,7 @@ case "${1:-}" in
   dns) ipv4_only_dns ;;
   secret) shift; put_secret "$@" ;;
   core) core ;;
+  core-identity) core_identity ;;
   egress) egress ;;
   builder) builder ;;
   sandbox) sandbox ;;
