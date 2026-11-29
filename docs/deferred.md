@@ -81,6 +81,7 @@ Build these when a measurement says so ([scaling posture](../AGENTS.md#scaling-p
 | What | Today | Signal |
 |---|---|---|
 | **Source blobs in object storage,** so the builder runs more than one replica. | Files on the builder's disk, one replica. | A second builder, or disk pressure. |
+| **Registry quotas checked as results are pushed,** and counting environment images and copied service images. | Measured when the builder collects (every 6 hours) and before an organization's first build, counting its step results and tool caches; builds between measurements can pass the quota. | An organization going well past its quota between collections. |
 | **A per-organization grouping other than one atespace each.** | One atespace per organization. | Large numbers of organizations ([architecture](architecture.md#open-questions)). |
 
 ## Agent-first factory

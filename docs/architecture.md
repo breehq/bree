@@ -235,9 +235,11 @@ repository of the in-cluster registry, where step results are manifests
 tagged by key, and a miss is sent to an executor. **Executors** are pods the
 builder creates through the Kubernetes API, leased to one organization and
 deleted once idle, so an organization that isn't building costs nothing; an
-owner can keep its executors warm longer (`bree environments settings`). A new
-executor prefers the node its organization's last one ran on, where its
-extracted layers are. An
+owner can keep its executors warm longer (`bree environments settings`). An
+executor's extracted layers live on a PersistentVolumeClaim that outlives
+it, so the next executor of that organization and size starts warm on the
+same node. The install's operator sets quotas per organization: executors
+at once and registry storage. An
 executor (`bree-executor`) runs each step as a runc container on an overlay
 of its layers, with its own network namespace, its services beside it, and a
 local cache of extracted layers; it captures what the step changed, and each
