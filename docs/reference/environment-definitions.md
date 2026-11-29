@@ -95,6 +95,7 @@ A step runs a command on the base image merged with the layers of the steps it `
 | `services` | **v1**, no | Services to run beside the step while its command runs (below). |
 | `outputs` | **v1**, no | `exclude`: paths, relative to `/`, left out of the step's layer. `/tmp`, `/var/tmp` and `/run` always are. |
 | `cache` | **v1**, no | `false` runs the step every build; `{ttl: 7d}` uses a recorded result only while it's younger than that (`m`, `h` or `d`), for steps that fetch something that moves. Neither changes the key: a rerun that makes the same files leaves the step's children cached. |
+| `resources` | **v1**, no | `cpu` (cores) and `memory` (`Mi`, `Gi`) the step needs. It runs on an executor of that size, with those limits; steps without it get the install's default. Not part of the key. |
 | `tool-cache` | **v1**, no | A tool cache's name. A step that reruns starts from what it left the last time a trusted build ran it (below). |
 | `caches` | v0, no | BuildKit cache mounts. Builds on executors ignore them and say so; use `tool-cache`. |
 | `network` | no | `true` (the default) or `false`. With `true` the step reaches public hosts on ports 80 and 443, through the executor's egress proxy under the build's egress policy, and isn't hermetic: pin what you fetch. With `false` it has loopback only, which its services share. |
