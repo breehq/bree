@@ -75,6 +75,7 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | **Git dependencies through the git gateway,** as the build's principal, instead of a stored token. | A private git dependency that a stored token can't serve well. | [0025](decisions/0025-build-secrets.md) |
 | **Telling a task agent about a build an owner approved.** The approval starts a new build of the task's source; the agent isn't told. | A task that waits on an approved build. | [0025](decisions/0025-build-secrets.md) |
 | **MCP tools for secrets:** list them and their grants, never values. | An agent that needs to know which secrets exist. | [0025](decisions/0025-build-secrets.md) |
+| **Limiting an agents' grant to people,** so only agents working for certain people use a credential. Today a grant limits repositories. | A credential some members' agents shouldn't use. | [0025](decisions/0025-build-secrets.md) |
 | **An organization's own step egress policy.** Steps reach any public host by the install's policy. | An organization that wants to narrow it. | [0023](decisions/0023-build-executor.md) |
 
 ## Durability and lifecycle

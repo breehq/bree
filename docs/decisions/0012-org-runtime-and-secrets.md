@@ -1,6 +1,6 @@
 # 0012: An organization's runtime and secrets
 
-**Status:** Accepted, 2026-11-26; amended by 0014 (the runtime serves front agents; task agents run in environments). Builds on 0003 (no credentials in the sandbox), 0006 (bree-egress) and 0009 (organizations).
+**Status:** Accepted, 2026-11-26; amended by 0014 (the runtime serves front agents; task agents run in environments) and by 0025 (model credentials are set with `bree secrets`, and agents get other secrets by grant). Builds on 0003 (no credentials in the sandbox), 0006 (bree-egress) and 0009 (organizations).
 
 ## Context
 - Creating an organization only writes rows. Its agents can't run: nothing creates its Substrate atespace or actor template, and nothing gives it model access.
@@ -17,7 +17,7 @@
 - Each secret is encrypted with its organization's data key. The organization's id and the secret's name are bound in as associated data, so a ciphertext copied to another row won't decrypt.
 - Secrets are write-only through the API. People and agents can set, replace and delete them, and see who set them and when. No endpoint returns a value, except the one internal endpoint below.
 
-**Model access is a secret with a kind.** `bree models set anthropic` reads the credential on stdin and records its kind: an API key or a Claude OAuth token.
+**Model access is a secret with a kind.** `bree secrets set anthropic` (0025) reads the credential on stdin and records its kind: an API key or a Claude OAuth token.
 - The core writes each actor's egress rule for the model API from that kind: which header to replace, with what prefix.
 - The runner tells the harness which credential to expect, with a placeholder value.
 - The template no longer knows.
@@ -28,7 +28,7 @@
 - **How the core checks:**
   - The caller presents bree-egress's projected service-account token, with audience `bree-core`, and the core verifies it with a Kubernetes TokenReview.
   - The actor must be a live agent of the organization the URI names.
-  - That agent's kind must be allowed that secret.
+  - That agent must be allowed that secret: its harness's model credential, or a secret whose grant gives it to agents working where this one does (0025).
   - The core audits each resolution against the principal of the agent's running turn.
 - **Failures fail closed.** Anything unknown is denied. The core being unreachable is a retryable 503 at the gateway.
 

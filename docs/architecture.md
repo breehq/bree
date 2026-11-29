@@ -258,8 +258,11 @@ fork from that tag, so they start with their services running and their data
 seeded.
 
 **Secrets in builds** ([ADR 0025](decisions/0025-build-secrets.md)). An
-organization's secrets carry grants: added at egress for named hosts, mounted
-in steps that list them, or used to pull images. With each build's request,
+organization's secrets carry grants: added at egress for named hosts, for
+build steps, agents or both; mounted in steps that list them; or used to pull
+images. Model credentials are secrets named after their provider. Agents get
+granted credentials the way they get the model's: a rule in their egress
+policy, which `bree-egress` resolves only while the grant allows it. With each build's request,
 the core sends what its grants allow, and the builder holds that in memory for
 the build alone. The executor's egress proxy adds credentials to steps' HTTPS
 requests, behind a CA of the step's own, so steps never hold them. Only

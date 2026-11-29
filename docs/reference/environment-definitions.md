@@ -181,7 +181,7 @@ A step's network is its own, and it never reaches another step, the executor, th
 
 Definitions never contain secrets. An owner stores them in Bree (`bree secrets set`), each with a grant saying what may use it ([ADR 0025](../decisions/0025-build-secrets.md)):
 
-- **At egress** (`--egress-host`, with `--header` or `--username`): the executor's egress proxy adds the secret to steps' HTTPS requests to those hosts. Steps never see it, and definitions don't name it. Each step trusts a CA of its own, through `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT` and `NODE_EXTRA_CA_CERTS`; a tool that ignores them can't use the credential.
+- **At egress** (`--egress-host --for builds`, with `--header` or `--username`): the executor's egress proxy adds the secret to steps' HTTPS requests to those hosts. Steps never see it, and definitions don't name it. Each step trusts a CA of its own, through `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`, `PIP_CERT` and `NODE_EXTRA_CA_CERTS`; a tool that ignores them can't use the credential.
 - **Mounted** (`--mount`): a step that lists it in `secrets` reads it from `/run/secrets/<name>`. Only builds of the repository's default branch that no task started receive it; any other build fails at that step unless it can reuse a recorded result, and an owner can approve it: `bree builds approve <build> --secret <name>`. A step that prints a mounted secret, or leaves it in its layer or a service's data, fails, and its result isn't kept.
 - **For images** (`--registry`): the builder pulls base and service images from that registry with it.
 

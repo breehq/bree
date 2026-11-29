@@ -39,7 +39,7 @@ slug=smoke
 b() { "$BREE" --org "$slug" --json "$@"; }
 
 step "organization $slug"
-b models set anthropic < "$SECRET" >/dev/null
+b secrets set anthropic < "$SECRET" >/dev/null
 b orgs show --wait >/dev/null || die "the organization's runtime didn't become ready: bree --org $slug orgs show"
 b git repos list | jq -e --arg r "$REPO" '.repositories[] | select(.path == $r)' >/dev/null \
   || die "$REPO isn't one of $slug's repositories: bree --org $slug git repos add $REPO"
