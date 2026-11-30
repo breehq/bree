@@ -123,7 +123,7 @@ A step with the same key isn't rerun: its layers are reused. A parent that rerun
 
 **Forcing a rerun.** `bree git repos build --rerun <step>` runs the steps named again instead of using their recorded results, and `--no-cache` runs every step; an agent's `build_environment` takes `rerun` and `no_cache` too. A forced step whose files come out the same leaves its children cached, since keys follow content. Forced builds are audited.
 
-**Environment digest.** A whole build is keyed too ([ADR 0022](../decisions/0022-agents-change-their-environment.md)): by the definition's text, the files any step's or the warm stage's keyed `inputs` match (exclusions aside), the agent layer and the builder's rules. A commit with the same digest as a built one reuses that build, so a commit that changes only files outside the inputs doesn't build. Name every file a step reads in its `inputs`: a file read without being named won't trigger a build when it changes.
+**Environment digest.** A whole build is keyed too ([ADR 0022](../decisions/0022-agents-change-their-environment.md)): by the definition's text, the files any step's or the warm stage's keyed `inputs` match (exclusions aside), the agent layer and the builder's rules. A commit with the same digest as a built one reuses that build, so a commit that changes only files outside the keyed inputs doesn't make a task wait (see [Serving the repository from warm](#serving-the-repository-from-warm)). Name every file a step reads in its `inputs`: a file read without being named won't trigger a build when it changes.
 
 ### Services
 
@@ -164,7 +164,20 @@ Workspaces fork from that snapshot with the services running.
 | `needs` | no | Steps whose layers the warm stage needs. Default: all of them. |
 | `services` | no | Command services to start before `run`, and to keep running in the snapshot. Image services always run, and the warm stage always waits for them. |
 | `run` | no | Migrations, seeds, or anything else that should be done once per build. A shell script, run with `sh -e` in `/workspace`. |
-| `inputs` | no | Files the warm stage reads, as for steps. Together with the image, they key the snapshot. |
+| `inputs` | no | Files the warm stage reads, as for steps, in the image at `/workspace`. Keyed ones key the snapshot; `key: false` ones don't (below). |
+
+**Serving the repository from warm.** A server started in warm can serve the repository's files when they're warm inputs: they're at `/workspace` in the snapshot, and a task's checkout writes its commit's files over them, removing those the commit doesn't have, so a server that reloads changed files follows the agent's edits. Mark the files it reloads `key: false` and key the ones it reads only at boot:
+
+```yaml
+warm:
+  run: bin/dev-server
+  inputs:
+    - {path: "**", key: false}
+    - Gemfile.lock
+    - config/**
+```
+
+A task starts from the newest ready build of its environment's digest, from whichever commit, and checks out its own commit on top, so changing an unkeyed file never makes a task wait. Each push to the default branch also builds a fresh snapshot in the background when the files warm holds changed, one at a time per environment ([ADR 0026](../decisions/0026-current-snapshots.md)). An unkeyed file a process reads without reloading is a bet, as for steps: it stays stale in workspaces until the next snapshot.
 
 ### Workspace
 

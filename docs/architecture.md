@@ -132,9 +132,13 @@ services, snapshotted so workspaces fork with them running
 ([ADRs 0016](decisions/0016-environment-builds.md) and
 [0023](decisions/0023-build-executor.md),
 [the format](reference/environment-definitions.md)). A task builds its
-environment at its commit, reusing a build of the same digest: what the build
-reads, so code-only commits don't build. A push to a branch builds what it
-changed. A repository without definitions gets a generic environment.
+environment at its commit, starting from the newest ready build of the same
+digest (what the build keys on), so code-only commits don't wait; its
+checkout brings the snapshot's files up to its commit. A push to a branch
+builds what it changed, and a push to the default branch also refreshes the
+snapshot in the background when the files its warm stage holds changed
+([ADR 0026](decisions/0026-current-snapshots.md)). A repository without
+definitions gets a generic environment.
 
 A task agent can change its own environment
 ([ADR 0022](decisions/0022-agents-change-their-environment.md)): it validates

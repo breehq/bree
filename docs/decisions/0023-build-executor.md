@@ -1,6 +1,6 @@
 # 0023: Bree's own build executor
 
-**Status:** Accepted, 2026-11-29 (proposed 2026-11-28). Supersedes the engine, the step model and the warm stage's role in 0016. Keeps 0016's `.bree/` layout, sources by content, the registry, secrets and tenancy. Builds on 0021 (image services) and 0022 (agents build and move). Amended by 0025: credentials for steps through the egress proxy, and mounted secrets.
+**Status:** Accepted, 2026-11-29 (proposed 2026-11-28). Supersedes the engine, the step model and the warm stage's role in 0016. Keeps 0016's `.bree/` layout, sources by content, the registry, secrets and tenancy. Builds on 0021 (image services) and 0022 (agents build and move). Amended by 0025: credentials for steps through the egress proxy, and mounted secrets. Amended by 0026: warm inputs outside the key.
 
 ## Context
 - **A step can't run services.** 0016 compiles steps to BuildKit, where a step is one container running one command. Anything that needs a running database, a search index, an object store or any other service (seeding, generating a schema from a live database, building an index from fixtures, warming a cache that talks to a service) can only happen in the warm stage.

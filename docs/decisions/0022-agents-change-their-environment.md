@@ -1,6 +1,6 @@
 # 0022: Agents change their environment, and move into it
 
-**Status:** Accepted, 2026-11-28. Amends 0016 (when builds run, what keys them) and 0019 (a task's workspace can change). Evidence: a Claude Code session copied into a sandbox of another environment build resumed there over ACP v2 and answered from its earlier context.
+**Status:** Accepted, 2026-11-28. Amends 0016 (when builds run, what keys them) and 0019 (a task's workspace can change). Amended by 0026: a task starts from the newest ready build of its digest, and the default branch's snapshots are kept current. Evidence: a Claude Code session copied into a sandbox of another environment build resumed there over ACP v2 and answered from its earlier context.
 
 ## Context
 - A task agent can edit its repository's `.bree/` like any file, but nothing let it find out whether the change works, or use it: its workspace stays what the task started from until the task ends.
