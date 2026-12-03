@@ -1,29 +1,34 @@
 # Bree
 
-**An AI teammate your company owns and your team builds together.**
+**AI agents for serious engineering work, done as a team.**
 
-Mention Bree in a Slack thread and ask for a change. It starts a task in a
-running copy of your app's environment, with the database seeded and the dev
-server up, works on a branch, and opens a pull request as you. Progress and
-the result come back to the thread, where anyone on the team can follow along
-or steer.
+Bree gives a team's agents what real engineering needs: the full application
+environment to work in, built fast and the same way every time; workspaces
+that survive idle hours, restarts and moves; and security boundaries strict
+enough for compliance. A task starts in a running copy of the app, with the
+database seeded and the dev server up, works on a branch, and opens a pull
+request as the person who asked.
 
-The team shares one Bree. Skills, tools and policies are set up once for the
-whole organization, so what one person teaches it, everyone gets.
+The team shares one Bree. Anyone can hand it work, from the CLI or Slack, and
+anyone can follow the work and steer it. Skills, tools and policies are
+set up once for the whole organization.
 
 > Bree is the town where every road meets, and everyone ends up in the same common room.
 
 ## Why Bree
 
-Teams are doing serious work with AI, but they're doing it alone. Prompts,
-skills and agent setups live on one laptop and help one person. The work
-itself is shared: it happens in channels, issues and pull requests. The AI is
-the only part that stays private.
+Starting an agent in the cloud is the easy part. The hard parts are the ones
+engineering teams already care about:
 
-Making AI multiplayer takes more than running agents in the cloud. A shared
-agent has to work inside the team's real applications, act as the right
-person, stay within the company's rules and leave a record of everything it
-did. Bree is built around those problems.
+- Can the agent run the real application, with its services and data, or is
+  it guessing from source?
+- Is its environment reproducible, and fast to get, or does each task pay for
+  a cold setup?
+- Does its work survive a long-running task, an idle night or a restart?
+- Can it act without holding credentials, as the right person, inside rules
+  the company sets and an auditor can check?
+
+Bree is built around those questions.
 
 ## What makes Bree different
 
@@ -97,6 +102,16 @@ From that definition, Bree:
 Builds never see a credential: secrets are added at the egress proxy, or
 mounted only for trusted builds of the default branch.
 
+### Durable workspaces
+
+Every agent runs in its own sandbox, isolated with gVisor or a microVM. When
+it goes idle, the whole sandbox is checkpointed to object storage, processes
+included, and resumes on any free worker when there's more to do: in well
+under a second on the same node. The runner keeps a durable log of every
+message between Bree and the agent, so a session picks up where it left off
+after a cold boot. An agent that changes its environment moves into the new
+build with its session, its branch and its uncommitted work.
+
 ### Credentials never enter the sandbox
 
 Agents run with a shell and a file system, and they never hold a token, key or
@@ -133,7 +148,8 @@ with its own limited permissions.
 Unknown means deny, and a denial is visible to the humans involved. Every tool
 call, egress decision, approval and configuration change is audited and
 attributed. Every important event is a structured log line that people and
-agents can query.
+agents can query. Each organization's data is isolated by Postgres row-level
+security, not only by application code.
 
 ### Agent-first, CLI first
 
@@ -149,6 +165,7 @@ Harness-specific code lives in one place, and the core never calls a model.
 
 ## Where Bree works
 
+- **CLI and API:** every capability, for people and agents alike.
 - **Slack:** where the team talks to Bree, and where it reports back.
 - **GitHub:** pull requests, reviews and checks.
 - **Linear:** where intent becomes tracked work.
@@ -176,9 +193,6 @@ A surface is an adapter, not a new product.
 | [`bree-runner`](https://github.com/breehq/bree-runner) | The process in each sandbox that drives the harness over ACP |
 | [`bree-builder`](https://github.com/breehq/bree-builder) | Builds environments from `.bree/` definitions |
 | [`bree-cli`](https://github.com/breehq/bree-cli) | The `bree` CLI |
-
-Every tenant-owned row is scoped to an organization and enforced by Postgres
-row-level security.
 
 ## Decisions
 
