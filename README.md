@@ -53,22 +53,32 @@ steps:
     inputs: [Gemfile, Gemfile.lock]
     tool-cache: gems
 
-  # Boots the whole app, but reruns only when the schema or seeds change.
-  db:
+  # Each sees the whole app, but reruns only when its keyed files change.
+  schema:
     needs: [gems]
     services: [postgres]
     inputs:
       - {path: "**", key: false}
       - db/schema.rb
+      - db/migrate
+    run: bin/rails db:create db:schema:load
+
+  # Builds on schema's data: a new migration reseeds, a code change doesn't.
+  seed:
+    needs: [schema]
+    services: [postgres]
+    inputs:
+      - {path: "**", key: false}
       - db/seeds.rb
-    run: bin/rails db:prepare
+      - db/seeds
+    run: bin/rails db:seed
 
 services:
   postgres:
     image: postgres:17@sha256:<digest>
     env: {POSTGRES_HOST_AUTH_METHOD: trust}
-    # What a step changes here is a layer, cached with that step: db's seeded
-    # database is reused until db reruns, and workspaces start from it.
+    # What a step changes here is a layer, cached with that step: the seeded
+    # database is reused until seed reruns, and workspaces start from it.
     data: /var/lib/postgresql/data
     port: 5432
 
