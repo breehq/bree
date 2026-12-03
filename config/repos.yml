@@ -9,31 +9,31 @@
 #   optional     optional: true skips the repo unless --all is passed
 repos:
   - name: core
-    repo: benjaminwood/bree-core
+    repo: breehq/bree-core
     path: core
     description: Elixir/Phoenix control plane (ingress, identity, intent, sessions, policy, gateways, API, MCP, web)
 
   - name: runner
-    repo: benjaminwood/bree-runner
+    repo: breehq/bree-runner
     path: runner
     description: In-sandbox runner that drives Claude Code and Codex over ACP
 
   - name: substrate
-    repo: benjaminwood/bree-substrate
+    repo: breehq/bree-substrate
     path: substrate
     description: Agent Substrate on Kubernetes, worker pools, sandbox network policy, sandbox images
 
   - name: egress
-    repo: benjaminwood/bree-egress
+    repo: breehq/bree-egress
     path: egress
     description: Egress gateway (default deny, per-host allowlists, credential injection)
 
   - name: builder
-    repo: benjaminwood/bree-builder
+    repo: breehq/bree-builder
     path: builder
     description: Builds environments from .bree/ definitions on executor pods (Go)
 
   - name: cli
-    repo: benjaminwood/bree-cli
+    repo: breehq/bree-cli
     path: cli
     description: Go CLI, Bree's first human interface (setup, onboarding, configuration, day-to-day use)

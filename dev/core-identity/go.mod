@@ -1,4 +1,4 @@
-module github.com/benjaminwood/bree/dev/core-identity
+module github.com/breehq/bree/dev/core-identity
 
 go 1.26.0
 

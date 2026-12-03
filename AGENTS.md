@@ -19,13 +19,13 @@ anything substantial:
 This repo is the **home repo**. Each project is its own repository, cloned
 into a gitignored directory here:
 
-- `core/` → `benjaminwood/bree-core`: Elixir/Phoenix control plane: ingress,
+- `core/` → `breehq/bree-core`: Elixir/Phoenix control plane: ingress,
   identity, intent, sessions, policy, gateways, API, MCP and the web UI
-- `runner/` → `benjaminwood/bree-runner`: the process inside each agent session
+- `runner/` → `breehq/bree-runner`: the process inside each agent session
   that drives Claude Code or Codex over ACP
-- `cli/` → `benjaminwood/bree-cli`: the Go CLI, Bree's first human interface
+- `cli/` → `breehq/bree-cli`: the Go CLI, Bree's first human interface
   (ADR 0010)
-- `builder/` → `benjaminwood/bree-builder`: builds environments from `.bree/`
+- `builder/` → `breehq/bree-builder`: builds environments from `.bree/`
   definitions on executor pods it creates (ADRs 0016, 0023)
 - `docs/`: vision, architecture and decisions, for the whole system
 - `config/repos.yml`: the manifest of project repos

@@ -168,10 +168,10 @@ A surface is an adapter, not a new product.
 
 | Repository | What it is |
 |---|---|
-| [`bree-core`](https://github.com/benjaminwood/bree-core) | Elixir/Phoenix control plane: ingress, identity, intent, policy, gateways, API and MCP |
-| [`bree-runner`](https://github.com/benjaminwood/bree-runner) | The process in each sandbox that drives the harness over ACP |
-| [`bree-builder`](https://github.com/benjaminwood/bree-builder) | Builds environments from `.bree/` definitions |
-| [`bree-cli`](https://github.com/benjaminwood/bree-cli) | The `bree` CLI |
+| [`bree-core`](https://github.com/breehq/bree-core) | Elixir/Phoenix control plane: ingress, identity, intent, policy, gateways, API and MCP |
+| [`bree-runner`](https://github.com/breehq/bree-runner) | The process in each sandbox that drives the harness over ACP |
+| [`bree-builder`](https://github.com/breehq/bree-builder) | Builds environments from `.bree/` definitions |
+| [`bree-cli`](https://github.com/breehq/bree-cli) | The `bree` CLI |
 
 Every tenant-owned row is scoped to an organization and enforced by Postgres
 row-level security.
@@ -191,7 +191,7 @@ This is the **home repo**: it holds the docs and decisions, and brings the
 project repos together.
 
 ```bash
-git clone https://github.com/benjaminwood/bree && cd bree
+git clone https://github.com/breehq/bree && cd bree
 bin/bootstrap   # clone every project in config/repos.yml
 bin/doctor      # check tools, auth and repos
 bin/sync        # fast-forward clean default branches

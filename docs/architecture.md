@@ -477,13 +477,13 @@ See [decision 0004](decisions/0004-home-repo.md).
 
 | Repo | Local path | What |
 |---|---|---|
-| `benjaminwood/bree` | `.` | Home: docs, decisions, the manifest, cross-repo tooling |
-| `benjaminwood/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
-| `benjaminwood/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
-| `benjaminwood/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
-| `benjaminwood/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
-| `benjaminwood/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
-| `benjaminwood/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
+| `breehq/bree` | `.` | Home: docs, decisions, the manifest, cross-repo tooling |
+| `breehq/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
+| `breehq/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
+| `breehq/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
+| `breehq/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
+| `breehq/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
+| `breehq/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 
 Planned, created when their first code lands:
 
