@@ -104,8 +104,10 @@ mounted only for trusted builds of the default branch.
 
 ### Durable workspaces
 
-Every agent runs in its own sandbox, isolated with gVisor or a microVM. When
-it goes idle, the whole sandbox is checkpointed to object storage, processes
+Bree runs agents on [Agent Substrate](https://github.com/agent-substrate/substrate),
+Google's open-source runtime for sandboxed agents on Kubernetes. Every agent
+gets its own sandbox, isolated with gVisor or a microVM, and Substrate's
+egress gateway is where Bree adds credentials. When an agent goes idle, the whole sandbox is checkpointed to object storage, processes
 included, and resumes on any free worker when there's more to do: in well
 under a second on the same node. The runner keeps a durable log of every
 message between Bree and the agent, so a session picks up where it left off
