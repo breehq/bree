@@ -151,7 +151,7 @@ Every service needs `ready`, `port` or both. Readiness is polled for up to 2 min
 
 ### Warm
 
-The warm stage turns the built image into a running workspace. Seeding belongs in steps, so the warm stage's command is usually empty or a check:
+The warm stage turns the built image into a running workspace. Seeding belongs in steps; the warm stage's command usually starts the app the agent will work on:
 1. It starts the command services it lists in a sandbox; image services start with the sandbox.
 2. It waits until each of those, and every image service, is ready.
 3. It runs its command.
@@ -163,24 +163,23 @@ Workspaces fork from that snapshot with the services running.
 |---|---|---|
 | `needs` | no | Steps whose layers the warm stage needs. Default: all of them. |
 | `services` | no | Command services to start before `run`, and to keep running in the snapshot. Image services always run, and the warm stage always waits for them. |
-| `run` | no | Migrations, seeds, or anything else that should be done once per build. A shell script, run with `sh -e` in `/workspace`. |
+| `run` | no | Anything that should be done once per build, such as starting the app's dev server in the background. A shell script, run with `sh -e` in `/workspace`. |
 | `inputs` | no | Files the warm stage reads, as for steps, in the image at `/workspace`. Keyed ones key the snapshot; `key: false` ones don't (below). |
 
 **Serving the repository from warm.** A server started in warm can serve the repository's files when they're warm inputs: they're at `/workspace` in the snapshot, and a task's checkout writes its commit's files over them, removing those the commit doesn't have, so a server that reloads changed files follows the agent's edits. Mark the files it reloads `key: false` and key the ones it reads only at boot:
 
 ```yaml
-services:
-  rails:
-    run: bin/rails server -p 3000
-    port: 3000
-
 warm:
-  services: [rails]
   inputs:
     - {path: "**", key: false}
     - Gemfile.lock
     - config/**
+  run: |
+    bin/rails server -p 3000 > log/server.log 2>&1 &
+    until curl -sf localhost:3000/up > /dev/null; do sleep 1; done
 ```
+
+The app runs in the workspace, started by `run` in the background, not as a service: services are what the app depends on. A process `run` leaves running, with its output redirected, is in the snapshot.
 
 A task starts from the newest ready build of its environment's digest, from whichever commit, and checks out its own commit on top, so changing an unkeyed file never makes a task wait. Each push to the default branch also builds a fresh snapshot in the background when the files warm holds changed, one at a time per environment ([ADR 0026](../decisions/0026-current-snapshots.md)). An unkeyed file a process reads without reloading is a bet, as for steps: it stays stale in workspaces until the next snapshot.
 

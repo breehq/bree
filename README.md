@@ -70,18 +70,16 @@ services:
     data: /var/lib/postgresql/data
     port: 5432
 
-  rails:
-    run: bin/rails server -p 3000
-    port: 3000
-
-# Snapshot with Postgres and Rails running. Rails reloads app code as the
+# The snapshot has Rails running in the workspace. It reloads app code as the
 # agent edits it; what it reads only at boot is keyed.
 warm:
-  services: [rails]
   inputs:
     - {path: "**", key: false}
     - Gemfile.lock
     - config/**
+  run: |
+    bin/rails server -p 3000 > log/server.log 2>&1 &
+    until curl -sf localhost:3000/up > /dev/null; do sleep 1; done
 ```
 
 From that definition, Bree:
