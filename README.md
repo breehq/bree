@@ -96,8 +96,9 @@ warm:
 
 From that definition, Bree:
 
-- **Builds** the environment as a graph of steps, on executors that scale to
-  zero.
+- **Builds** the environment as a graph of steps with
+  [`bree-builder`](https://github.com/breehq/bree-builder), Bree's own OCI build system, on
+  executors that scale to zero.
 - **Caches at every level,** so a change rebuilds only what it touches:
   - **Steps are keyed by content:** their definition, the base image, their
     keyed inputs and the bytes their parents produced. The same key is never
@@ -133,10 +134,12 @@ mounted only for trusted builds of the default branch.
 
 Bree runs agents on [Agent Substrate](https://github.com/agent-substrate/substrate),
 Google's open-source runtime for sandboxed agents on Kubernetes. Every agent
-gets its own sandbox, isolated with gVisor or a microVM, and Substrate's
-egress gateway is where Bree adds credentials. When an agent goes idle, the whole sandbox is checkpointed to object storage, processes
-included, and resumes on any free worker when there's more to do: in well
-under a second on the same node. The runner keeps a durable log of every
+gets its own sandbox, isolated with gVisor or a microVM; Bree's sandbox
+images and worker pools are in [`bree-substrate`](https://github.com/breehq/bree-substrate). When an
+agent goes idle, the whole sandbox is checkpointed to object storage,
+processes included, and resumes on any free worker when there's more to do:
+in well under a second on the same node. The
+[runner](https://github.com/breehq/bree-runner) keeps a durable log of every
 message between Bree and the agent, so a session picks up where it left off
 after a cold boot. An agent that changes its environment moves into the new
 build with its session, its branch and its uncommitted work.
@@ -148,17 +151,19 @@ secret. Not even git credentials. Every byte leaving a sandbox goes through an
 egress gateway that denies by default, and every effect on the world goes
 through a gateway Bree controls:
 
-- **Git:** a workspace's `origin` is Bree's git gateway, not GitHub. The
+- **Git:** a workspace's `origin` is Bree's
+  [git gateway](https://github.com/breehq/bree-egress), not GitHub. The
   gateway checks each fetch and push with the core, then pushes as the person
   the agent acts for, only to the branches the repository allows.
-- **Tools:** Bree's MCP gateway serves its tools under one policy and audit
+- **Tools:** Bree's MCP gateway, in the [core](https://github.com/breehq/bree-core), serves its tools under one policy and audit
   trail. It knows which sandbox is calling because the egress gateway adds a
   token Substrate minted for that sandbox, which the sandbox never sees.
 - **Model APIs and package registries:** the harness holds a placeholder, and
   the egress gateway swaps in the real key on the way out.
 
-Credentials are resolved per request, for the person the work is for. A
-sandbox that's compromised has nothing to steal.
+Substrate's egress gateway gets each credential from
+[`bree-egress`](https://github.com/breehq/bree-egress), which asks the core, per request, for the
+person the work is for. A sandbox that's compromised has nothing to steal.
 
 ### Rules live in code, not prompts
 
@@ -183,14 +188,15 @@ security, not only by application code.
 ### Agent-first, CLI first
 
 Every capability is a domain function exposed through the HTTP API and MCP,
-so an agent can do anything a person can, setup included. The CLI is the
-first human interface; a web UI is one more client, never the place a feature
+so an agent can do anything a person can, setup included. The
+[CLI](https://github.com/breehq/bree-cli) is the first human interface; a web UI is one more client, never the place a feature
 lives.
 
 ### Any harness
 
 Agents run Claude Code or Codex over the Agent Client Protocol, as equals.
-Harness-specific code lives in one place, and the core never calls a model.
+Harness-specific code lives in the [runner](https://github.com/breehq/bree-runner), and the
+[core](https://github.com/breehq/bree-core) never calls a model.
 
 ## Where Bree works
 
@@ -221,6 +227,8 @@ A surface is an adapter, not a new product.
 | [`bree-core`](https://github.com/breehq/bree-core) | Elixir/Phoenix control plane: ingress, identity, intent, policy, gateways, API and MCP |
 | [`bree-runner`](https://github.com/breehq/bree-runner) | The process in each sandbox that drives the harness over ACP |
 | [`bree-builder`](https://github.com/breehq/bree-builder) | Builds environments from `.bree/` definitions |
+| [`bree-egress`](https://github.com/breehq/bree-egress) | Credentials for Substrate's egress gateway, and the git gateway |
+| [`bree-substrate`](https://github.com/breehq/bree-substrate) | Bree's Agent Substrate setup: worker pools, sandbox network policy, sandbox images |
 | [`bree-cli`](https://github.com/breehq/bree-cli) | The `bree` CLI |
 
 ## Decisions
