@@ -1,9 +1,165 @@
 # Bree
 
-A multiplayer AI agent that a company owns and its team builds together. She
-lives where the team works: Slack, GitHub and Linear first.
+**An AI teammate your company owns and your team builds together.**
 
-This is the **home repo**. It holds the docs and decisions, and it brings the
+Bree lives where the team already works: in Slack threads, GitHub pull
+requests and tracked issues. She's one agent with shared context, not a
+private assistant for each person. When someone teaches her a skill, adds a
+tool or tightens a policy, the whole team gets it.
+
+> Bree is the town where every road meets, and everyone ends up in the same common room.
+
+## Why Bree
+
+Teams are doing serious work with AI, but they're doing it alone. Prompts,
+skills and agent setups live on one laptop and help one person. The work
+itself is shared: it happens in channels, issues and pull requests. The AI is
+the only part that stays private.
+
+Making AI multiplayer takes more than running agents in the cloud. A shared
+agent has to work inside the team's real applications, act as the right
+person, stay within the company's rules and leave a record of everything it
+did. Bree is built around those problems.
+
+## What makes Bree different
+
+### The environment is code
+
+Agents are only as useful as the environment they run in. An agent that can't
+boot the app, run the tests or query a seeded database is guessing. Bree's
+answer is a declarative definition, checked into the repository, of
+everything an application needs:
+
+```yaml
+# .bree/environments/web.yml
+version: 1
+base: ubuntu:24.04@sha256:<digest>
+
+steps:
+  gems:
+    run: bundle install
+    inputs: [Gemfile, Gemfile.lock]
+  db:
+    needs: [gems]
+    services: [db]
+    inputs: [db]
+    run: bin/rails db:prepare && bin/rails db:seed
+
+services:
+  db:
+    image: postgres:17@sha256:<digest>
+    data: /var/lib/postgresql/data
+    port: 5432
+
+warm:
+  run: bin/dev-server
+  inputs:
+    - {path: "**", key: false}
+    - Gemfile.lock
+```
+
+From that definition, Bree:
+
+- **Builds** the environment as a graph of steps, each cached by the content
+  of its inputs, so a change rebuilds only what depends on it.
+- **Runs services** such as Postgres from pinned images, with their data built
+  and seeded once, then reused.
+- **Warms it.** The warm stage starts the app's servers, then Bree snapshots
+  the whole sandbox with its processes running. Every task forks from that
+  snapshot, so it starts with the database up and the dev server serving,
+  instead of a cold boot.
+- **Keeps it current.** When `main` moves, a fresh snapshot builds in the
+  background, one at a time, so nobody waits for one. A task checks out its
+  own commit on top, and servers that reload files follow along.
+- **Lets agents change it.** An agent can edit the definition, build the
+  result and move its work into the new environment.
+
+Builds never see a credential: secrets are added at the egress proxy, or
+mounted only for trusted builds of the default branch.
+
+### Credentials never enter the sandbox
+
+Agents run with a shell and a file system, and they never hold a token, key or
+secret. Every effect on the outside world goes through a gateway Bree
+controls: MCP tools, or egress through a proxy that adds credentials on the
+way out and denies by default.
+
+### Rules live in code, not prompts
+
+Models reason well and follow procedures poorly. So Bree lets them reason and
+enforces rules at boundaries a model can't talk its way past: the gateways,
+the egress proxy and the sandbox. Prompts guide; they never enforce.
+
+### Bree acts as the person who asked
+
+A comment she posts or a PR she opens is attributed to that person and limited
+to what that person may do. Autonomous work runs under Bree's own identity,
+with her own limited permissions.
+
+### Fail closed, audit everything
+
+Unknown means deny, and a denial is visible to the humans involved. Every tool
+call, egress decision, approval and configuration change is audited and
+attributed. Every important event is a structured log line that people and
+agents can query.
+
+### Agent-first, CLI first
+
+Every capability is a domain function exposed through the HTTP API and MCP,
+so an agent can do anything a person can, setup included. The CLI is the
+first human interface; a web UI is one more client, never the place a feature
+lives.
+
+### Any harness
+
+Agents run Claude Code or Codex over the Agent Client Protocol, as equals.
+Harness-specific code lives in one place, and the core never calls a model.
+
+## Where Bree works
+
+- **Slack:** where the team talks to Bree, and where she reports back.
+- **GitHub:** pull requests, reviews and checks.
+- **Linear:** where intent becomes tracked work.
+- **Jira:** the same, for teams that track work there.
+
+A surface is an adapter, not a new product.
+
+## Architecture
+
+```
+ Slack ──┐
+ GitHub ─┤                    ┌──────────── Agent Substrate (Kubernetes) ────────────┐
+ Linear ─┼─▶ Core ───────────▶│  Runner ──ACP──▶ Claude Code or Codex                 │
+ Jira ───┤   identity, intent,│  one sandbox per workspace, suspended when idle       │
+ CLI ────┤   policy, approvals│        │                                              │
+ MCP ────┘   audit, gateways  │        └── all traffic ──▶ egress gateway (deny by    │
+               │              │                            default, adds credentials) │
+               └─▶ Builder ──▶│  environment images and warm snapshots                │
+                              └───────────────────────────────────────────────────────┘
+```
+
+| Repository | What it is |
+|---|---|
+| [`bree-core`](https://github.com/benjaminwood/bree-core) | Elixir/Phoenix control plane: ingress, identity, intent, policy, gateways, API and MCP |
+| [`bree-runner`](https://github.com/benjaminwood/bree-runner) | The process in each sandbox that drives the harness over ACP |
+| [`bree-builder`](https://github.com/benjaminwood/bree-builder) | Builds environments from `.bree/` definitions |
+| [`bree-cli`](https://github.com/benjaminwood/bree-cli) | The `bree` CLI |
+
+Every tenant-owned row is scoped to an organization and enforced by Postgres
+row-level security.
+
+## Decisions
+
+Every significant choice is recorded as an [architecture decision](docs/decisions/),
+with its context and consequences. For example:
+
+- [Credentials never enter the sandbox](docs/decisions/0003-credentials-never-in-sandbox.md)
+- [Environments are built from `.bree/` definitions](docs/decisions/0016-environment-builds.md)
+- [Workspaces start from a current snapshot, without waiting](docs/decisions/0026-current-snapshots.md)
+
+## Getting started
+
+This is the **home repo**: it holds the docs and decisions, and brings the
 project repos together.
 
 ```bash
@@ -12,10 +168,13 @@ bin/bootstrap   # clone every project in config/repos.yml
 bin/doctor      # check tools, auth and repos
 bin/sync        # fast-forward clean default branches
 bin/dev up      # local kind cluster running Agent Substrate
+bin/dev smoke   # build an environment and run a task end to end
 ```
 
-- [Vision](docs/vision.md)
-- [Architecture](docs/architecture.md)
-- [Decisions](docs/decisions/)
-- [First goal](docs/first-goal.md)
+## Learn more
+
+- [Vision](docs/vision.md): the problem, the customer and the values
+- [Architecture](docs/architecture.md): the system and its rules
+- [Environment definitions](docs/reference/environment-definitions.md): the `.bree/` reference
+- [Deferred](docs/deferred.md): what we've put off, and why
 - [Working in these repos](AGENTS.md)
