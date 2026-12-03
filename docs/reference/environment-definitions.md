@@ -169,8 +169,13 @@ Workspaces fork from that snapshot with the services running.
 **Serving the repository from warm.** A server started in warm can serve the repository's files when they're warm inputs: they're at `/workspace` in the snapshot, and a task's checkout writes its commit's files over them, removing those the commit doesn't have, so a server that reloads changed files follows the agent's edits. Mark the files it reloads `key: false` and key the ones it reads only at boot:
 
 ```yaml
+services:
+  rails:
+    run: bin/rails server -p 3000
+    port: 3000
+
 warm:
-  run: bin/dev-server
+  services: [rails]
   inputs:
     - {path: "**", key: false}
     - Gemfile.lock

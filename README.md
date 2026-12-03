@@ -42,29 +42,46 @@ everything an application needs:
 ```yaml
 # .bree/environments/web.yml
 version: 1
-base: ubuntu:24.04@sha256:<digest>
+base: ruby:3.3@sha256:<digest>
+
+env:
+  DATABASE_URL: postgres://postgres@localhost:5432/app_development
 
 steps:
   gems:
     run: bundle install
     inputs: [Gemfile, Gemfile.lock]
+    tool-cache: gems
+
+  # Boots the whole app, but reruns only when the schema or seeds change.
   db:
     needs: [gems]
-    services: [db]
-    inputs: [db]
-    run: bin/rails db:prepare && bin/rails db:seed
+    services: [postgres]
+    inputs:
+      - {path: "**", key: false}
+      - db/schema.rb
+      - db/seeds.rb
+    run: bin/rails db:prepare
 
 services:
-  db:
+  postgres:
     image: postgres:17@sha256:<digest>
+    env: {POSTGRES_HOST_AUTH_METHOD: trust}
     data: /var/lib/postgresql/data
     port: 5432
 
+  rails:
+    run: bin/rails server -p 3000
+    port: 3000
+
+# Snapshot with Postgres and Rails running. Rails reloads app code as the
+# agent edits it; what it reads only at boot is keyed.
 warm:
-  run: bin/dev-server
+  services: [rails]
   inputs:
     - {path: "**", key: false}
     - Gemfile.lock
+    - config/**
 ```
 
 From that definition, Bree:

@@ -14,7 +14,7 @@
 - **`key: false` on a warm input** means what it means for a step: the files are there, but not in the key. They're in the image at `/workspace`; a change to them doesn't change the environment's digest. Patterns apply in order and the last one matching a file decides.
   ```yaml
   warm:
-    run: bin/dev-server
+    services: [rails]
     inputs:
       - {path: "**", key: false}
       - Gemfile.lock
