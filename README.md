@@ -96,9 +96,21 @@ mounted only for trusted builds of the default branch.
 ### Credentials never enter the sandbox
 
 Agents run with a shell and a file system, and they never hold a token, key or
-secret. Every effect on the outside world goes through a gateway Bree
-controls: MCP tools, or egress through a proxy that adds credentials on the
-way out and denies by default.
+secret. Not even git credentials. Every byte leaving a sandbox goes through an
+egress gateway that denies by default, and every effect on the world goes
+through a gateway Bree controls:
+
+- **Git:** a workspace's `origin` is Bree's git gateway, not GitHub. The
+  gateway checks each fetch and push with the core, then pushes as the person
+  the agent acts for, only to the branches the repository allows.
+- **Tools:** Bree's MCP gateway serves her tools under one policy and audit
+  trail. It knows which sandbox is calling because the egress gateway adds a
+  token Substrate minted for that sandbox, which the sandbox never sees.
+- **Model APIs and package registries:** the harness holds a placeholder, and
+  the egress gateway swaps in the real key on the way out.
+
+Credentials are resolved per request, for the person the work is for. A
+sandbox that's compromised has nothing to steal.
 
 ### Rules live in code, not prompts
 
