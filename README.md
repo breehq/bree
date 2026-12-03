@@ -2,10 +2,14 @@
 
 **An AI teammate your company owns and your team builds together.**
 
-Bree lives where the team already works: in Slack threads, GitHub pull
-requests and tracked issues. She's one agent with shared context, not a
-private assistant for each person. When someone teaches her a skill, adds a
-tool or tightens a policy, the whole team gets it.
+Mention Bree in a Slack thread and ask for a change. It starts a task in a
+running copy of your app's environment, with the database seeded and the dev
+server up, works on a branch, and opens a pull request as you. Progress and
+the result come back to the thread, where anyone on the team can follow along
+or steer.
+
+The team shares one Bree. Skills, tools and policies are set up once for the
+whole organization, so what one person teaches it, everyone gets.
 
 > Bree is the town where every road meets, and everyone ends up in the same common room.
 
@@ -103,7 +107,7 @@ through a gateway Bree controls:
 - **Git:** a workspace's `origin` is Bree's git gateway, not GitHub. The
   gateway checks each fetch and push with the core, then pushes as the person
   the agent acts for, only to the branches the repository allows.
-- **Tools:** Bree's MCP gateway serves her tools under one policy and audit
+- **Tools:** Bree's MCP gateway serves its tools under one policy and audit
   trail. It knows which sandbox is calling because the egress gateway adds a
   token Substrate minted for that sandbox, which the sandbox never sees.
 - **Model APIs and package registries:** the harness holds a placeholder, and
@@ -120,9 +124,9 @@ the egress proxy and the sandbox. Prompts guide; they never enforce.
 
 ### Bree acts as the person who asked
 
-A comment she posts or a PR she opens is attributed to that person and limited
+A comment it posts or a PR it opens is attributed to that person and limited
 to what that person may do. Autonomous work runs under Bree's own identity,
-with her own limited permissions.
+with its own limited permissions.
 
 ### Fail closed, audit everything
 
@@ -145,7 +149,7 @@ Harness-specific code lives in one place, and the core never calls a model.
 
 ## Where Bree works
 
-- **Slack:** where the team talks to Bree, and where she reports back.
+- **Slack:** where the team talks to Bree, and where it reports back.
 - **GitHub:** pull requests, reviews and checks.
 - **Linear:** where intent becomes tracked work.
 - **Jira:** the same, for teams that track work there.

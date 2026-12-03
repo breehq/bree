@@ -18,12 +18,12 @@ where the whole team can see it. The AI is the only part that stays private.
 Bree is an AI agent that **the company owns and the team builds together**.
 
 - **Multiplayer by default.** Bree lives where the team already talks and
-  works together, starting with Slack, GitHub and Linear. She is one agent with
+  works together, starting with Slack, GitHub and Linear. It is one agent with
   shared context, not a private 1:1 assistant per person.
 - **Compounding.** When someone teaches Bree a skill, adds a tool or tightens a
   policy, the whole team gets it.
 - **Owned and governed by the company.** The company decides what Bree may do
-  on her own, what needs a human's approval and what she may never do.
+  on its own, what needs a human's approval and what it may never do.
 
 ## Who it's for
 
@@ -39,10 +39,10 @@ These are product commitments, and the architecture enforces them. See
 [architecture.md](architecture.md) for how.
 
 ### Identity
-Bree acts as the person who asked. A comment she posts or a PR she opens on
+Bree acts as the person who asked. A comment it posts or a PR it opens on
 someone's behalf is attributed to that person and limited to what that person
-may do. When nobody asked, because the work is autonomous, Bree acts under her
-own identity, with her own limited permissions.
+may do. When nobody asked, because the work is autonomous, Bree acts under its
+own identity, with its own limited permissions.
 
 ### Intent
 Humans define intent: for a one-off task, or for ongoing and autonomous work.
@@ -53,7 +53,7 @@ sentence in a prompt.
 ### Access
 Bree never holds credentials directly. We're deliberate about every way Bree
 touches the outside world. Humans have fine-grained control over what Bree may
-do on her own and what needs explicit approval.
+do on its own and what needs explicit approval.
 
 ### Procedures and rules
 Models reason well and follow procedures poorly. So we let them reason, and we
@@ -61,11 +61,11 @@ don't rely on them to follow procedures. Wherever possible, rules live in
 code, at boundaries the model can't talk its way past.
 
 ### Failure
-Fail loudly. Fail closed. If Bree can't tell whether she's allowed to do
-something, she isn't.
+Fail loudly. Fail closed. If Bree can't tell whether it's allowed to do
+something, it isn't.
 
 ### Self-improvement
-Bree gets better on her own. We measure how she performs, on real work and in
+Bree gets better on its own. We measure how it performs, on real work and in
 evaluations, and we build systems that turn those measurements into
 improvements.
 

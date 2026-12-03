@@ -3,7 +3,7 @@
 **Status:** Accepted, 2026-11-23. Changes the session-to-actor mapping in the architecture doc. Amended by 0019 (continuing tasks) and 0020 (messages and runs replace turns; tasks can be started directly).
 
 ## Context
-- One agent session is one actor, and it runs one turn at a time. A coding turn can run for tens of minutes. While it runs, a message in the same thread waits, and Bree goes quiet in Slack. That breaks her main promise: be responsive to humans.
+- One agent session is one actor, and it runs one turn at a time. A coding turn can run for tens of minutes. While it runs, a message in the same thread waits, and Bree goes quiet in Slack. That breaks its main promise: be responsive to humans.
 - Coding work needs an application environment: the repository, dependencies, databases and a running app. That can be gigabytes of files and memory. The agent doing the work must operate on those files directly. Syncing files or round-tripping through git is not acceptable, and NFS is too slow for tests and servers.
 - Measured (spike 0003), on gVisor: a 4 GB sandbox resumes on its own node in 0.12–0.23 s. On another node it resumes in about 8 s, because the snapshot downloads first. It suspends at about 5 s per GB. A small sandbox resumes fast anywhere.
 

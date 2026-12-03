@@ -5,7 +5,7 @@ Instructions for coding agents (and humans) working in this repository.
 ## What this is
 
 Bree is a multiplayer AI agent that a company owns and its team builds
-together. She lives in Slack, GitHub and Linear. Read these before changing
+together. It lives in Slack, GitHub and Linear. Read these before changing
 anything substantial:
 
 - [docs/vision.md](docs/vision.md): the problem, the customer and the values

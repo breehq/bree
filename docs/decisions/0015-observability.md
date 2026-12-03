@@ -3,7 +3,7 @@
 **Status:** Accepted, 2026-11-26.
 
 ## Context
-- Bree is agent-first for the teams that use her, and the software factory that builds Bree is agent-first too. Agents write, debug and operate Bree. They need to answer "what happened?" as quickly as a person with a dashboard, and at scale.
+- Bree is agent-first for the teams that use it, and the software factory that builds Bree is agent-first too. Agents write, debug and operate Bree. They need to answer "what happened?" as quickly as a person with a dashboard, and at scale.
 - Today the answers are scattered across pod logs, Substrate's per-actor logs, the core's audit table and our own console. Debugging one sandbox that failed to start meant reading raw JSON out of a single worker pod's log.
 - Bree is self-hosted and open source. Its observability can't depend on a hosted vendor.
 
@@ -28,7 +28,7 @@
   - Its HTTP API is simple enough for an agent to call directly.
 - **Metrics and traces come later, behind the same collector.** Instrumentation uses OpenTelemetry now, so choosing those backends later changes no application code.
 
-**Agents query it the way people do.** Querying is a command (`bin/dev logs '<query>'` in dev) and an HTTP API, documented where coding agents look (AGENTS.md). Later the same queries become tools on Bree's platform MCP, so Bree can investigate her own failures (the self-improvement loop).
+**Agents query it the way people do.** Querying is a command (`bin/dev logs '<query>'` in dev) and an HTTP API, documented where coding agents look (AGENTS.md). Later the same queries become tools on Bree's platform MCP, so Bree can investigate its own failures (the self-improvement loop).
 
 **We build it as it helps.** Each piece lands when it makes debugging easier, starting with log collection and querying in the dev cluster. A new feature isn't done until its important events are logged with their correlation keys.
 

@@ -14,7 +14,7 @@ branches and pull requests are modeled.
 
 | What | Why it waits | Details |
 |---|---|---|
-| **Commits by Bree herself.** Her own turns can push with her app, but have no commit identity yet (the app's bot account's noreply address), so git refuses their commits. | The first scheduled or self-started work. | [0017](decisions/0017-git-providers.md) |
+| **Commits by Bree itself.** Its own turns can push with its app, but have no commit identity yet (the app's bot account's noreply address), so git refuses their commits. | The first scheduled or self-started work. | [0017](decisions/0017-git-providers.md) |
 | **Losing access.** When an app is uninstalled or loses a repository, the webhook is verified and logged, but connections and repositories aren't updated. | Before anyone but us connects an installation. | [0017](decisions/0017-git-providers.md) |
 | **Building on push,** so a branch's environment is warm before anyone asks, with results as checks. | After pull requests from tasks are in use. | [0017](decisions/0017-git-providers.md) |
 | **Closing a run that never ends.** A message the agent takes in after reporting idle for the work it answered would open a run that never closes. Adapters answer at insertion, before the work, so it doesn't happen today. | When it's seen. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |

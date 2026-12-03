@@ -341,7 +341,7 @@ agreement with a vendor.
   identities (Slack user, GitHub user, Linear user) and to their OAuth grants,
   which the core holds.
 - **Bree**: the organization's own agent identity on each surface: a Slack app,
-  a GitHub App installation, a Linear agent. She uses it for autonomous work,
+  a GitHub App installation, a Linear agent. Bree uses it for autonomous work,
   and wherever a surface requires a bot actor.
 - **Platform agent**: an external agent that uses Bree's API or MCP on behalf
   of a member, with an API credential scoped to that member.
@@ -389,7 +389,7 @@ acceptance criteria and its autonomy level. It can be:
 
 - **one-off**: created implicitly from a request ("fix the flaky test in
   `billing`"), and
-- **standing**: work Bree does on her own over time ("keep dependencies
+- **standing**: work Bree does on its own over time ("keep dependencies
   current in these repos, open PRs, never merge").
 
 Sessions run under an intent. The intent's scope narrows the policy in code.
@@ -410,12 +410,12 @@ human widens the intent or says no.
   the human.
 - Bree can configure Bree through the same platform MCP, under the same policy
   as any other tool. This is how self-improvement turns into actual changes.
-- **Bree discovers what she can do as she needs it**
-  ([ADR 0013](decisions/0013-progressive-disclosure.md)). Her prompt is a map,
-  her tools describe themselves, a capability catalog generated from code
-  answers her questions (`bree_help`), skills hold procedures, and the core
-  leaves one-line hints when a message makes something relevant. She checks the
-  catalog before she says no.
+- **Bree discovers what it can do as it needs it**
+  ([ADR 0013](decisions/0013-progressive-disclosure.md)). Its prompt is a map,
+  its tools describe themselves, a capability catalog generated from code
+  answers its questions (`bree_help`), skills hold procedures, and the core
+  leaves one-line hints when a message makes something relevant. It checks the
+  catalog before it says no.
 
 ## Configuration: what the team builds together
 

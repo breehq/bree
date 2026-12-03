@@ -8,7 +8,7 @@
 - Rule 2: nothing in a sandbox holds a credential. Effects go through Bree's gateways, which inject credentials themselves.
 - **Substrate's egress gateway can't scope access to a repository.** Its rules match a hostname and port only, not a path or a body, and its credential lookup sees only the actor (checked against v1.0.0). A token injected for a provider's host would reach every repository the token can, and every branch.
 - **Providers' tokens are broad.** A GitHub user token reaches every repository both the person and the app can reach; a GitLab personal or OAuth token reaches whatever the person can. Some token kinds can be narrowed to one repository; a person's usually can't.
-- When Bree acts for a person, the work must be theirs: their name on commits, their permissions, their pull request. When Bree acts on her own, the work must say so.
+- When Bree acts for a person, the work must be theirs: their name on commits, their permissions, their pull request. When Bree acts on its own, the work must say so.
 
 ## Decision
 
@@ -38,7 +38,7 @@
 
 ### Who acts: the turn's principal, with no fallback
 - **A person's turn acts as that person,** with their token at the repository's provider. Without a usable link, the action fails and says how to fix it. **It never falls back to Bree's identity.**
-- **Bree's own turns act as Bree**: scheduled work, upkeep she starts, events no person asked for. They run as Bree's agent principal, whose identity at a provider comes from the connection (on GitHub, the app's bot).
+- **Bree's own turns act as Bree**: scheduled work, upkeep it starts, events no person asked for. They run as Bree's agent principal, whose identity at a provider comes from the connection (on GitHub, the app's bot).
 - **Work a person triggers through a provider is theirs.** A comment that mentions Bree, a label, a review request: the turn runs as that person.
 - **Commits** carry the acting principal as author and committer: their name and their identity at the repository's provider (on GitHub, the noreply address), or Bree's identity there. The provider comes from the repository, never from a default. The core sends the identity with each turn, and git in the workspace refuses to commit without one rather than guess. This is attribution, not authority: the agent could rewrite it, so the boundary is the push, which the git gateway authenticates as the turn's principal.
 - Commit signing comes later. A signing key can't live in the sandbox.
@@ -49,7 +49,7 @@
 ### Workspaces and pushes: through a git gateway
 - A workspace's `origin` is Bree's **git gateway**, not the provider. The gateway serves git's smart HTTP protocol, and nothing else, for the task's repository:
   - It authenticates the actor with the actor JWT Substrate injects, as the tool gateway does.
-  - It asks the core, per request (`/internal/v0/git/authorize`), proving itself with its service-account token. The core decides everything: the actor must be a task agent whose task works in that repository. A fetch gets a read-only token for that repository alone. A push gets the running turn's principal's credential: their linked token, or Bree's app token narrowed to the repository for her own turns. The gateway holds no credential beyond the request, and reports each push's result to the audit log.
+  - It asks the core, per request (`/internal/v0/git/authorize`), proving itself with its service-account token. The core decides everything: the actor must be a task agent whose task works in that repository. A fetch gets a read-only token for that repository alone. A push gets the running turn's principal's credential: their linked token, or Bree's app token narrowed to the repository for its own turns. The gateway holds no credential beyond the request, and reports each push's result to the audit log.
   - On a push, it reads the ref updates and the core checks them against the repository's push rule: branch patterns an owner sets (`bree git repos set --push-branches`), `bree/*` by default and `*` for any branch. Tags and deletes are refused.
   - It forwards to the provider with the credential, and audits every push with its principal.
 - At task start the workspace checks out the task's ref through the gateway, at the commit its environment was built from. The egress gateway injects the actor's JWT on requests to the git gateway, so git in the sandbox holds only a placeholder header.

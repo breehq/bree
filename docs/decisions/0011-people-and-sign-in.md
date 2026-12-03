@@ -3,7 +3,7 @@
 **Status:** Accepted, 2026-11-26.
 
 ## Context
-- Bree is for whole teams. PMs, designers and support people talk to her in Slack and Linear, and many of them have no GitHub account.
+- Bree is for whole teams. PMs, designers and support people talk to it in Slack and Linear, and many of them have no GitHub account.
 - Enterprises want their own SSO (Okta, Entra, Google), and self-hosters may not use github.com at all.
 - The architecture already gives a person one global identity, with external identities linked to it, and organization memberships (architecture, Identity and multiplayer).
 - The CLI is the first interface (ADR 0010). Onboarding has to work from it end to end, with a browser only where a person must consent.

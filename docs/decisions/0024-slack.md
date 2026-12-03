@@ -4,7 +4,7 @@
 
 ## Context
 - Slack is where most of a team talks, so it's where most people will meet Bree. Many of them have no GitHub account.
-- Bree must answer quickly even while work runs for tens of minutes (0008), and she must never act on someone's behalf without knowing who they are.
+- Bree must answer quickly even while work runs for tens of minutes (0008), and it must never act on someone's behalf without knowing who they are.
 - An install hosts many organizations, and each connects its own workspace.
 - Slack's Events API wants an answer within 3 seconds and retries otherwise. A channel mention arrives as two events (`app_mention` and `message`). Rate limits come back as an HTTP 429 or as `ratelimited` in a 200.
 - Lessons from an earlier Slack bot:
@@ -50,7 +50,7 @@
 - **People from another workspace in a shared channel** are ignored. They aren't principals, and their messages don't reach an agent.
 
 ### A thread is a conversation
-- **Only a mention reaches Bree.** A message reaches the front agent only when it mentions her, in a channel, a group DM or a thread she's already in. In a DM with her alone, every message is for her.
+- **Only a mention reaches Bree.** A message reaches the front agent only when it mentions Bree, in a channel, a group DM or a thread it's already in. In a DM with Bree alone, every message is for Bree.
   - Every agent run costs model time, so nothing else is sent to an agent.
   - Every other message is dropped without being recorded.
 - **The first mention in a thread starts a conversation.** The thread is the conversation (`slack_threads`), and Bree always replies in it.
@@ -107,7 +107,7 @@
 ## Consequences
 - A team can work with Bree entirely in Slack. Someone new links their account once, from the link Bree sends them privately.
 - **The app receives every message in every channel it's in,** to see edits that add a mention. The core drops everything that isn't a mention without storing it, so only mentions cost agent time.
-- **People talk among themselves in a thread for free.** Bree reads what they said only when someone mentions her.
+- **People talk among themselves in a thread for free.** Bree reads what they said only when someone mentions it.
 - **A connection's identities are per workspace.** A person in two workspaces links each one.
 - **Not built yet:**
   - **External context.** Messages from people in shared channels, unlinked people and other apps reach the agent only as catch-up context.
