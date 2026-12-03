@@ -67,6 +67,8 @@ services:
   postgres:
     image: postgres:17@sha256:<digest>
     env: {POSTGRES_HOST_AUTH_METHOD: trust}
+    # What a step changes here is a layer, cached with that step: db's seeded
+    # database is reused until db reruns, and workspaces start from it.
     data: /var/lib/postgresql/data
     port: 5432
 
