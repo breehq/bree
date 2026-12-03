@@ -261,3 +261,8 @@ bin/dev smoke   # build an environment and run a task end to end
 - [Environment definitions](docs/reference/environment-definitions.md): the `.bree/` reference
 - [Deferred](docs/deferred.md): what we've put off, and why
 - [Working in these repos](AGENTS.md)
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE.md): you may use, change and run Bree for
+any purpose except providing a product that competes with it.
