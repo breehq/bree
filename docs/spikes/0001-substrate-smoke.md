@@ -7,7 +7,7 @@
 | Sandbox class | Outcome |
 |---|---|
 | **microVM** (Kata on Cloud Hypervisor, KVM) | Works: golden snapshot, create, suspend, resume on request, state preserved |
-| **gVisor** (`runsc`) | Blocked: `runsc create` needs the `cpuset` cgroup controller, which systemd doesn't delegate to user managers. The fix is in eldar-os#21 |
+| **gVisor** (`runsc`) | Blocked: `runsc create` needs the `cpuset` cgroup controller, which systemd doesn't delegate to user managers by default; the host has to delegate it |
 
 ## microVM measurements
 

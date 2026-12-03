@@ -301,7 +301,6 @@ put_secret() {
   read -rsp "Paste $name (input hidden), then Enter: " value; echo
   [ -n "$value" ] || die "empty; nothing stored"
   (umask 007; printf '%s' "$value" > "$dir/$name")
-  chgrp eldar-ws "$dir" "$dir/$name" 2>/dev/null || true
   say "stored $dir/$name (${#value} chars)"
 }
 

@@ -1,6 +1,6 @@
 # Spike 0007: Uploading local files by content
 
-**Date:** 2026-11-26 · **Machine:** Eldar's VM (24 vCPU, NVMe-backed virtio disk) · **Code:** `dev/spikes/0007-cas-upload/` at 9fec959 (since removed)
+**Date:** 2026-11-26 · **Machine:** a NixOS microVM (24 vCPU, NVMe-backed virtio disk) · **Code:** `dev/spikes/0007-cas-upload/` at 9fec959 (since removed)
 
 ## Question
 The CLI runs builds from uncommitted local files without a push. If it describes the working tree by content (path to sha256) and uploads only the blobs the server lacks, what does that cost on real repositories?
