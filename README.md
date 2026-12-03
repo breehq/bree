@@ -60,10 +60,26 @@ warm:
 
 From that definition, Bree:
 
-- **Builds** the environment as a graph of steps, each cached by the content
-  of its inputs, so a change rebuilds only what depends on it.
-- **Runs services** such as Postgres from pinned images, with their data built
-  and seeded once, then reused.
+- **Builds** the environment as a graph of steps, on executors that scale to
+  zero.
+- **Caches at every level,** so a change rebuilds only what it touches:
+  - **Steps are keyed by content:** their definition, the base image, their
+    keyed inputs and the bytes their parents produced. The same key is never
+    built twice.
+  - **Keys follow content, not history.** A parent that reruns and produces
+    the same files leaves its children cached.
+  - **Tool caches** let a step that does rerun start from its last result, so
+    `bundle install` or `npm ci` only does what changed.
+  - **Service data is cached too.** A database is migrated and seeded once,
+    captured after a clean shutdown, and started on that data by later steps.
+  - **Whole environments are keyed.** A commit that only changes code reuses
+    the last build of its digest, and builds with the same image reuse its
+    warm snapshot.
+  - **Sources upload by content,** so only new files are sent, and a build
+    can run from uncommitted changes.
+  - **Every rerun says why** (`[bree] runs because …`), and you can force one
+    when you need to.
+- **Runs services** such as Postgres from pinned images.
 - **Warms it.** The warm stage starts the app's servers, then Bree snapshots
   the whole sandbox with its processes running. Every task forks from that
   snapshot, so it starts with the database up and the dev server serving,
