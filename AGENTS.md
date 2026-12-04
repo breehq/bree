@@ -57,7 +57,7 @@ agent layer included. The kind registry requires credentials (`.dev/registry/`):
 Bree's components the Secret `bree-system/bree-registry`. After it, `bin/dev core`, then run the core. With a CLI
 signed in as an owner of the `smoke` organization, `bin/dev smoke` checks the
 task path end to end: it builds the `demo` environment of a connected
-repository (`benjaminwood/test`: Postgres from its official image, seeded in
+repository (`breehq/demo`: Postgres from its official image, seeded in
 a cached step that keeps its data, and a web server rendering a page from it), asks Bree for a
 task there that fetches that page, then steers the task directly and starts
 one without a conversation. Run it after changes that touch builds,

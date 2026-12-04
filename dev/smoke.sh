@@ -2,7 +2,7 @@
 # bin/dev smoke [--no-agent]: the task path, end to end, from the CLI against a
 # running dev core. In the `smoke` organization it builds the `demo`
 # environment of a connected repository (SMOKE_REPO, default
-# benjaminwood/test), then asks Bree for a task in that repository and checks
+# breehq/demo), then asks Bree for a task in that repository and checks
 # the workspace's seeded database.
 #
 # Needs a CLI profile signed in as an owner of `smoke` with the write scope and
@@ -20,7 +20,7 @@ for a in "$@"; do
   esac
 done
 
-REPO="${SMOKE_REPO:-benjaminwood/test}"
+REPO="${SMOKE_REPO:-breehq/demo}"
 CLI_DIR="$(repo_dir cli)"
 BREE="$ROOT/.dev/bin/bree"
 SECRET="$ROOT/.dev/secrets/claude-oauth-token"

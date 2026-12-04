@@ -34,7 +34,7 @@
 - Concurrent pushes are git's business: a rejected push is fetched, rebased and pushed again.
 
 ## Consequences
-- `bin/dev smoke` runs against a connected repository (`benjaminwood/test` in dev) instead of uploading `dev/demo-app`.
+- `bin/dev smoke` runs against a connected repository (`breehq/demo` in dev) instead of uploading `dev/demo-app`.
 - The front agent gains `list_repositories` and `list_tasks`; `list_environments` is gone.
 - Tasks in a repository with several environments need the front agent to pick one; it learns the names from the refusal.
 - **Open:**
