@@ -74,7 +74,7 @@
 - **Both events of a mention, and Slack's retries, become one record.**
 - **Each thread has one process (`Bree.Slack.ThreadServer`):**
   - it handles the thread's messages in order;
-  - it is the thread's only writer.
+  - it is the thread's only writer, among all core nodes: it runs on the instance that holds the thread's claim ([ADR 0028](0028-coordinator-ownership.md)).
 - **When a message is handled:**
   - the sender is resolved;
   - the conversation is started or continued;
@@ -93,6 +93,9 @@
   - A reply that couldn't stream is posted whole.
   - When the reply is posted, the 👀 comes off the messages that run took in.
 - **Each run's reply is posted once** (`slack_posts`), and each post is audited.
+  - A reply is owed from the moment its run ends: a `pending` post, written with the run's end. A sweep hands replies still owed back to their threads.
+  - A post is claimed before Slack is called (`posting`), and Slack's answer is kept after (`posted`, with the message's `ts`). A streamed reply keeps its message's `ts` and how much it has sent (`streaming`), so the thread's next server carries the stream on in the same message.
+  - **A missing post is better than a second one.** A claim left without an answer for longer than any call to Slack lasts was made by a server that stopped mid-call, and Slack may or may not have the post. It's marked `abandoned`, logged as an error with its run, task or message, and never posted again.
 - **A failed run with no output** gets a short apology naming the run.
 - **Each task started from the thread has one status message there,** edited as the task changes. It shows:
   - the status, repository, branch and pull request;
@@ -101,8 +104,8 @@
 - **A button press is checked for the person who pressed it:**
   - they must be linked, be a member and be able to see the task;
   - it's audited;
-  - it's handled after Slack has its answer.
-  - A refusal is shown only to them.
+  - it's enqueued as a job before Slack has its answer, and handled after;
+  - A refusal is shown only to them, with `chat.postEphemeral`: Slack's response URL lets its holder post, so it isn't kept.
 
 ## Consequences
 - A team can work with Bree entirely in Slack. Someone new links their account once, from the link Bree sends them privately.

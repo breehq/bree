@@ -38,6 +38,8 @@ branches and pull requests are modeled.
 | **Opening files** attached in Slack. The agent is told their names. | When a team asks. | [0024](decisions/0024-slack.md) |
 | **Several organizations in one workspace,** with channels mapped to organizations. | When a company asks. | [0024](decisions/0024-slack.md) |
 | **A Slack app per organization** for self-hosters who bring their own. | When someone asks. | [0024](decisions/0024-slack.md) |
+| **Finding out whether an abandoned post reached Slack.** A post whose server stopped mid-call is given up, not posted again. Slack's stream calls take no metadata to look a post up by, and whether `chat.postMessage` keeps it for a bot token wasn't established. | A missing reply that someone notices. | [0024](decisions/0024-slack.md) |
+| **Telling someone a failure notice or a task's status message went missing.** Only replies are swept; the other kinds of post are claimed once. | When one is missed. | [0024](decisions/0024-slack.md) |
 
 ## MCP
 
@@ -82,7 +84,11 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 
 | What | Today | Pick up when |
 |---|---|---|
-| **Builds that survive a builder restart without rerunning their in-flight steps.** | A build is a job in the builder, kept while it runs: a dropped connection reattaches, and a core restart resumes the build and reattaches. A builder restart loses the job, and the core runs the build again, its finished steps cached. | Builds long enough that rerunning a step hurts, or more than one builder. |
+| **Builds that survive a builder restart without rerunning their in-flight steps.** | A build is a job in the builder, kept while it runs: a dropped connection reattaches for as long as the build makes progress, and a sweep, each minute, resumes builds that no live core instance owns. The builder drains before it stops; a builder that dies loses the job, and the core runs the build again, its finished steps cached. | Builds long enough that rerunning a step hurts, or more than one builder. |
+| **Handing a coordinator to another node warm, and draining a node** ([ADR 0028](decisions/0028-coordinator-ownership.md)). | A node that stops releases its claims, and its agents, threads and builds are started cold elsewhere, from the database. A node that dies is replaced after its 15 second lease. | Before rolling deploys with agents at work. |
+| **Suspending a sandbox whose worker is being drained.** The runner logs the SIGTERM as a `signal` entry; the core doesn't act on it. | Unhandled. | Before a Substrate node is drained under a running agent. |
+| **A move that survives its server stopping.** The move is forgotten once it starts, and its new sandbox orphaned. | Not resumable. | With warm handoff. |
+| **Oban's notifier over the cluster** (`Oban.Notifiers.PG`), which a pooler in transaction mode needs. | Postgres `LISTEN/NOTIFY`. | A connection pooler in front of Postgres. |
 | **Collecting what nothing uses:** templates, warm tags, environment images, source blobs, old conversations' and tasks' actors, and sandboxes a restart orphaned in the middle of a move. Tags need reference counts so a borrowed tag is never deleted. | Nothing is collected; each refresh of a default branch's snapshot (0026) adds a template and a tag. | Storage or Substrate object counts start to matter. |
 | **Warm inputs copied into the warm sandbox,** not built into the image, so a refresh that changes only them reuses the template and pays only the warm stage (0026). | Each refresh boots a new template, about half its time in the dev cluster. | Refreshes slow enough that tasks start from snapshots far behind the default branch. |
 | **Rebuilding warm tags after a Substrate runtime upgrade,** since memory snapshots can degrade to cold boots. | Not detected. | Before the first Substrate upgrade on a live install. |
