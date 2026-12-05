@@ -446,7 +446,7 @@ the start so that the data exists when we need it.
 
 ## Data
 
-- **PostgreSQL** is the system of record, and Oban runs background work on it.
+- **PostgreSQL** is the system of record. Background work moves onto Oban, on the same database.
 - **Object storage** holds large artifacts: full transcripts, logs and session
   attachments.
 - **IDs** are UUIDv7, globally unique, so data can move between cells without
@@ -463,7 +463,7 @@ point and what we already do earlier so that the step stays cheap.
 
 | Stage | Shape | Keeps the next stage cheap |
 |---|---|---|
-| **1. Now** | One region. A clustered Phoenix deployment, one Postgres, Oban, one substrate cluster. | `org_id` on everything, no cross-org queries, UUIDv7, the orchestrator behind an interface, audit as an append-only event stream |
+| **1. Now** | One region. One core node, which a Postgres advisory lock enforces until coordinators have owners and fencing, then a clustered Phoenix deployment. One Postgres, one substrate cluster. | `org_id` on everything, no cross-org queries, UUIDv7, the orchestrator behind an interface, audit as an append-only event stream |
 | **2. Growth** | Read replicas; audit and trace tables partitioned by time; ingress and gateway as separate deployments; several substrate clusters | Gateways are stateless and their policy decisions are cacheable; ingress resolves the organization early |
 | **3. Cells** | Organizations pinned to cells, each with its own Postgres, core and substrate; a thin global layer for routing, identity and billing; regional cells for data residency | The global identity table stays small; nothing in a cell depends on another cell |
 
