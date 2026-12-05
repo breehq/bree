@@ -1,0 +1,52 @@
+# 0028: Coordinators have owners in Postgres, and their effects are fenced
+
+**Status:** Proposed, 2026-12-05. Amends 0020 (one coordinator per agent) and 0024 (one writer per Slack thread) to hold across nodes.
+
+## Context
+- **The core coordinates through long-lived processes:** one per agent, one per Slack thread, one per build and warm stage. Each must be the only one of its kind, because it sends messages to a harness, posts to Slack or drives a build, and a second one would do it again.
+- **Today they're single only because there is one node.** They're found through node-local registries, and sweepers start one wherever none is running locally. A second node, including the overlap of a rolling deploy, would start duplicates. Until this decision is built, an advisory lock keeps the core on one node (`Bree.SingleNode`).
+- **No ownership scheme can promise exactly one owner.** A process that pauses (a long GC, a stalled VM, a partition) wakes still believing it owns what it owned. Distributed registries such as `:global`, Horde and Syn resolve a duplicate after the fact, by killing a process that has already acted, and none of them hands out a fencing token. Leases have the same flaw unless whatever the owner changes checks a token.
+- **The work is already rows.** Queued messages, received Slack messages and builds in progress live in Postgres, and the runner's log is durable, numbered and read by cursor. A coordinator can always rebuild itself from them.
+- **Deploys must not disrupt agents.** An agent works in its sandbox, but it needs the core for credentials, tools and git on every request, and its coordinator for steering, permission answers and the stream people watch.
+
+## Decision
+
+### Ownership
+- **Each core node has an incarnation:** a row in `core_instances` with a fresh id at every boot, heartbeated every 5 seconds. It's live while its heartbeat is under 15 seconds old by the database's clock. A node that can't heartbeat stops acting before its 15 seconds are up, by its own clock.
+- **Each coordinator has a claim:** a row in `coordinator_claims`, keyed by kind and entity (`agent`, `slack_thread`, `build`, `warm`), holding its owner's instance and an **epoch** from one database sequence. Acquiring a claim, taking one over from an instance that isn't live, and handing one to another node are single conditional statements, and each takes a new epoch.
+- **Placement is first come:** whichever node first needs a coordinator tries to claim it, and the database picks the winner. Sweepers start coordinators for work with no live claim.
+
+### Fencing, where each effect lands
+- **Postgres:** every transaction that records a coordinator's decision first checks its claim `FOR SHARE`. A takeover waits for it, so a stale owner's transaction commits before the takeover or fails. Each event's effects, and the cursor that says it was handled, commit together. Constraints back this up: one running run per agent, idempotency keys on messages the core writes, status changes as compare-and-set.
+- **The runner:** the core puts the epoch in the token it already signs for each request. The runner keeps the highest epoch it has seen and refuses lower ones. A runner too old to know about epochs gets the idempotency it has today.
+- **Slack**, which can't check anything: a post is claimed as a `slack_posts` row before it's sent and recorded once Slack answers. A new owner that finds a claimed post with no answer looks in the thread before posting again. A streaming reply's message and length are recorded as they grow, so a new owner continues the same message.
+- **Substrate**, which can't check anything either: sandboxes a coordinator creates for itself carry its epoch in their names, so a stale owner can only delete its own. Suspending or deleting an agent's sandbox is preceded by a claim check.
+
+### Distributed Erlang, for speed only
+- Core nodes form a cluster: `dns_cluster` over a headless Service, a fixed distribution port, a NetworkPolicy admitting only core pods, and TLS distribution by default, because the core holds every credential.
+- **PubSub messages are hints:** ids and plain data, never structs. Every subscriber can catch up from the database by cursor, and re-checks on a timer, so a lost message costs latency, not correctness.
+- **Handoff:** a draining node passes each coordinator's state to a successor as a versioned map. Moving the claim in Postgres is the commit point. The successor may refuse the map and start cold from the database, which is always correct.
+- No `:global`, Horde or Syn for ownership. If distribution fails, Bree gets slower, not wrong.
+
+### Jobs
+- Work that's a job, not a conversation, runs on **Oban** (open source), enqueued in the transaction that records its trigger: webhook deliveries, Slack interactions, relays, build reports, provisioning and sweeps.
+
+### Deploys
+- At least two core replicas, rolling with `maxUnavailable: 0`, a disruption budget, and a long grace period for the few operations that can't move.
+- On SIGTERM a node marks itself draining, stops being ready, waits for traffic to move, hands off its coordinators, ends long-polls so clients reconnect elsewhere by cursor, lets Oban finish, releases what's left, and stops.
+- Migrations run once before a rollout and are expand-then-contract, because two versions share the database during it.
+- Hot code upgrades aren't used. Handoff is needed anyway for node drains and failures, and unlike a relup it can always fall back to a cold start.
+
+## Consequences
+- The core can run on several nodes and deploy without stopping coordinators. A planned move costs a coordinator one database round trip. A node that dies without warning costs its coordinators up to 15 seconds of inattention; agents keep working throughout.
+- Correctness never depends on the cluster. Postgres arbitrates ownership and the resources check epochs. The cost is a claim check in every effect transaction and one heartbeat per node.
+- Two coordinators can coexist briefly, and when they do, the stale one's effects are refused or harmless. Slack and Substrate can't refuse, so a duplicate post or suspend needs a stale owner to pause inside a few milliseconds of code. A suspend done by mistake heals itself when the sandbox is next woken.
+- The runner protocol gains an optional epoch claim, a keyed `exec`, and a log event for SIGTERM.
+- Coordinator callbacks must not block for long. Provisioning, checkout, moves and warm stages become resumable steps.
+- Claims, instances and jobs live in each cell's Postgres, and no distribution crosses a cell, so stage 3 needs nothing new.
+- **Open:**
+  - A short cache of credential decisions, so a Postgres failover doesn't deny model calls. It bends "fail closed".
+  - What a worker node draining under an agent mid-turn should do: wait for the run to end, or suspend now and let the model call retry.
+  - Whether Substrate's suspend and delete calls accept a precondition that could carry a fence.
+  - When the runner's epoch becomes mandatory, which depends on how long old snapshots may live.
+  - Synchronous replication to Postgres's failover target, without which a failover can briefly produce two owners with one epoch.
