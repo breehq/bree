@@ -463,7 +463,7 @@ point and what we already do earlier so that the step stays cheap.
 
 | Stage | Shape | Keeps the next stage cheap |
 |---|---|---|
-| **1. Now** | One region. Core nodes in a cluster, each coordinator owned by one of them through a claim in Postgres, its effects fenced ([ADR 0028](decisions/0028-coordinator-ownership.md)). A node that stops gives its coordinators up to be started cold elsewhere; handing them over warm, and draining, come next. One Postgres, one substrate cluster. | `org_id` on everything, no cross-org queries, UUIDv7, the orchestrator behind an interface, audit as an append-only event stream |
+| **1. Now** | One region. Core nodes in a cluster, each coordinator owned by one of them through a claim in Postgres, its effects fenced ([ADR 0028](decisions/0028-coordinator-ownership.md)). A node that stops drains first: it hands its coordinators to another node while they run. One Postgres, one substrate cluster. | `org_id` on everything, no cross-org queries, UUIDv7, the orchestrator behind an interface, audit as an append-only event stream |
 | **2. Growth** | Read replicas; audit and trace tables partitioned by time; ingress and gateway as separate deployments; several substrate clusters | Gateways are stateless and their policy decisions are cacheable; ingress resolves the organization early |
 | **3. Cells** | Organizations pinned to cells, each with its own Postgres, core and substrate; a thin global layer for routing, identity and billing; regional cells for data residency | The global identity table stays small; nothing in a cell depends on another cell |
 

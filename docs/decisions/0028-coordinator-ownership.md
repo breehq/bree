@@ -13,7 +13,7 @@
 
 ### Ownership
 - **Each core node has an incarnation:** a row in `core_instances` with a fresh id at every boot, heartbeated every 5 seconds over a connection of its own, so a busy pool can't starve it. It's live while its heartbeat is under 15 seconds old by the database's clock.
-  - A node that hasn't managed a heartbeat for 10 seconds by its own clock, or that finds its heartbeat lapsed, stops everything that owns or serves anything, and starts again as a new incarnation. An incarnation that lapsed never comes back.
+  - A node that hasn't managed a heartbeat for 10 seconds by its own clock, or that finds its heartbeat lapsed, stops everything that owns or serves anything, and starts again as a new incarnation. An incarnation that lapsed never comes back: acquiring a claim, and every fenced write, require the instance's own heartbeat to be current, so a node that wakes from a stall can do neither in the moment before it notices.
 - **Each coordinator has a claim:** a row in `coordinator_claims`, keyed by kind and entity (`agent`, `slack_thread`, `build`, `warm`), holding its owner's instance and an **epoch** from one database sequence. Acquiring a claim, taking one over from an instance that isn't live, and handing one to another node are single conditional statements, and each takes a new epoch.
   - A claim that's given up keeps its row and its epoch, with no instance. The latest epoch of an agent is needed by whoever talks to its sandbox, owner or not (below).
   - Within a node, a coordinator is one process by a local registry; the claim decides between nodes. A process that stops without giving its claims up has them released for it.
@@ -29,7 +29,12 @@
 - Core nodes form a cluster: `dns_cluster` over a headless Service, a fixed distribution port, a NetworkPolicy admitting only core pods, and TLS distribution by default, because the core holds every credential.
 - **PubSub messages are hints:** ids and plain data, never structs. Every subscriber can catch up from the database by cursor, and re-checks on a timer, so a lost message costs latency, not correctness. That holds for owners too: a node tells its own agents' servers to look for work every 10 seconds, and a Slack thread's server looks for what has waited every 30.
 - **Two things are asked of an owner's node directly,** and fail with an error when it can't be reached: stopping an agent's work in progress, and stopping a build's run.
-- **Handoff:** a draining node passes each coordinator's state to a successor as a versioned map. Moving the claim in Postgres is the commit point. The successor may refuse the map and start cold from the database, which is always correct.
+- **Handoff:** a draining node passes each agent's and Slack thread's coordinator to a successor: a live instance that isn't draining, the newest version first, passing over any that doesn't answer.
+  - The coordinator stops at a known point and offers its state as a versioned map. The successor starts it in standby with that state.
+  - Moving the claim in Postgres is the commit point. The successor is then told to carry on, and carries on by itself if it's never told and finds the claim is its own; one that's never given the claim stops.
+  - The successor may refuse the map and start cold from the database, which is always correct.
+  - Measured with two nodes on one machine: 20 to 30 milliseconds from the old coordinator stopping to the new one carrying on.
+- **What isn't handed over is resumed.** Setting a sandbox up and moving into another run beside the agent's coordinator, and are made again from the start by whoever owns the agent next. A build's run is stopped and its claim given up: the builder goes on with the build, and a warm command goes on in its sandbox where the runner keeps keyed execs.
 - No `:global`, Horde or Syn for ownership. If distribution fails, Bree gets slower, not wrong.
 
 ### Jobs
@@ -48,10 +53,11 @@
 - The runner protocol gains an optional epoch claim, a keyed `exec`, and a log event for SIGTERM.
 - Coordinator callbacks must not block for long. Provisioning, checkout, moves and warm stages become resumable steps.
 - Claims, instances and jobs live in each cell's Postgres, and no distribution crosses a cell, so stage 3 needs nothing new.
-- **Built so far:** instances, claims, fencing in Postgres and at the runner, clustering, and jobs. **Not yet:** handoff and draining. Until then a node that stops releases its claims and its coordinators start cold elsewhere, and a deploy costs each of them that restart. Distribution over TLS is configured by the release and hasn't been run under test.
+- **Built:** instances, claims, fencing in Postgres and at the runner, clustering, jobs, draining and handoff. What the pod must be given is in bree-core's `docs/deploying.md`. Distribution over TLS is configured by the release and hasn't been run under test.
+- **A sandbox being evicted** is suspended at once, synchronously, when its agent has nothing in flight, on the runner's log entry for the signal. One whose agent is working is suspended when the run ends.
 - **Open:**
   - A short cache of credential decisions, so a Postgres failover doesn't deny model calls. It bends "fail closed".
-  - What a worker node draining under an agent mid-turn should do: wait for the run to end, or suspend now and let the model call retry.
+  - What a worker node draining under an agent mid-turn should do: wait for the run to end, which is what happens now, or suspend now and let the model call retry.
   - Whether Substrate's suspend and delete calls accept a precondition that could carry a fence.
   - When the runner's epoch becomes mandatory, which depends on how long old snapshots may live.
   - Synchronous replication to Postgres's failover target, without which a failover can briefly produce two owners with one epoch.
