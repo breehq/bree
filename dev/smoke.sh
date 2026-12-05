@@ -60,7 +60,7 @@ say "  ready: $tag"
 $agent || { step "done (without the agent check)"; exit 0; }
 
 step "ask Bree for a task in $REPO"
-msg="Start a new task in the repository $REPO. In it, run exactly:"' curl -s http://127.0.0.1:8080/cgi-bin/widgets and report the page'"'"'s heading word for word. Don'"'"'t start a server: the workspace runs one.'
+msg="Start a new task in the repository $REPO, in its demo environment. In it, run exactly:"' curl -s http://127.0.0.1:8080/cgi-bin/widgets and report the page'"'"'s heading word for word. Don'"'"'t start a server: the workspace runs one.'
 conv="$(b conversations new --title "smoke $(date -u +%FT%TZ)" --message "$msg" | jq -r 'select(.conversation) | .conversation.id' | head -1)"
 [ -n "$conv" ] || die "no conversation was created"
 
@@ -88,7 +88,7 @@ b tasks say "$task" "Now run exactly: psql -h 127.0.0.1 -U postgres -d demo -tAc
 s="$(b tasks show "$task" | jq -c .task)"
 grep -q 100000 <<<"$(jq -r .latest_output <<<"$s")" || die "the steered task didn't report 100000. It said: $(jq -r .latest_output <<<"$s")"
 
-direct="$(b tasks start "$REPO" --new --title "smoke direct" "$(sed 's/^Start a new task in the repository [^.]*\. In it, run/Run/' <<<"$msg")" | jq -r 'select(.event == "started") | .task.id')"
+direct="$(b tasks start "$REPO" --environment demo --new --title "smoke direct" "$(sed 's/^Start a new task in the repository [^.]*\. In it, run/Run/' <<<"$msg")" | jq -r 'select(.event == "started") | .task.id')"
 [ -n "$direct" ] || die "no task was started directly"
 s="$(b tasks show "$direct" | jq -c .task)"
 grep -q "50000 widgets" <<<"$(jq -r .latest_output <<<"$s")" || die "the direct task's page didn't show 50000 widgets. It said: $(jq -r .latest_output <<<"$s")"
