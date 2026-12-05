@@ -18,5 +18,5 @@
 - Companies can run and change Bree for themselves, and consultants can help them. Building a competing product from it, in any form, isn't allowed.
 - PolyForm Shield is source-available, not open source, and less familiar to legal teams than the Elastic License. Some will ask questions before approving it.
 - "Competes with" is a judgment, not a bright line.
-- The copyright holder can relicense future releases at any time. Commits made under this license keep it: if the final license is stricter, publish without this history.
+- The copyright holder can relicense future releases at any time. Commits published under this license keep it.
 - Outside contributions will need a contributor agreement before they can be accepted, so the code can stay under one owner's license.
