@@ -37,3 +37,8 @@ repos:
     repo: breehq/bree-cli
     path: cli
     description: Go CLI, Bree's first human interface (setup, onboarding, configuration, day-to-day use)
+
+  - name: infra
+    repo: breehq/bree-infra
+    path: infra
+    description: Installs Bree on Kubernetes (release manifest, Helm package, the one-node appliance, cloud modules)

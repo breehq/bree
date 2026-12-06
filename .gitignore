@@ -5,6 +5,7 @@
 /egress/
 /cli/
 /builder/
+/infra/
 
 .env
 .env.local

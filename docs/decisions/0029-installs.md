@@ -28,14 +28,15 @@
 | Postgres, for Bree and Substrate (separate databases and roles) | CloudNativePG, one instance | RDS Multi-AZ or Aurora, with a synchronous standby |
 | Backups of Postgres | CloudNativePG's WAL archive and base backups to an S3-compatible store off the VM | The managed service's own |
 | S3-compatible object storage for snapshots and build caches | RustFS in the cluster | S3 |
-| An OCI registry for environment images | A registry in the cluster | ECR |
+| An OCI registry for environment images: the builder pushes, Substrate's `atelet` pulls | A registry in the cluster, reachable only by the builder, its executors and `atelet` | ECR |
 | The key that wraps organizations' data keys ([ADR 0012](0012-org-runtime-and-secrets.md)) | The `local` keyring: the install key, from a Kubernetes Secret | A KMS keyring (not built yet) |
 | Workload identity, so no pod holds a static cloud key | Not needed: nothing in the cluster calls a cloud | EKS Pod Identity |
 | A public HTTPS entry for webhooks, sign-in and Slack | k3s's ingress with a certificate from Let's Encrypt, or the company's own proxy | A load balancer with an ACM certificate |
 | Logs and metrics | VictoriaLogs and Prometheus in the cluster | The same, or the company's own, fed by OpenTelemetry |
 
 - **A module per cloud creates the platform** (Terraform or OpenTofu) and hands the package its values. AWS is first. A company on another platform meets the contract by hand, from the same table.
-- **The package and the modules live in a new project repo, `bree-install`,** listed in `config/repos.yml`.
+- **The package and the modules live in a project repo, `bree-infra`,** listed in `config/repos.yml`. It builds no images: each component's repo publishes its own to `ghcr.io/breehq`, built natively for amd64 and arm64, signed and with provenance, and `bree-infra`'s `release.yaml` pins them. A tag on `bree-infra` is a Bree release.
+- **Kubernetes 1.37 or later.** Substrate needs pod certificates and cluster trust bundles, GA in 1.37; earlier versions have them only behind feature gates a managed cluster may not open.
 
 ### The appliance comes first
 - **The appliance is one Linux VM running k3s and the whole install.** It's for evaluations and small teams, and it's how we prove the package before EKS.
@@ -44,7 +45,8 @@
 - **The core runs two replicas even on one node,** so an upgrade hands coordinators over instead of dropping them ([ADR 0028](0028-coordinator-ownership.md)).
 - **Sandboxes use gVisor,** which needs no nested virtualization and runs on any cloud VM. MicroVMs wait for a company that asks and hardware that allows them.
 - **Sizing starts at 16 vCPU and 64 GB.** The number of workers is the knob: each worker holds one running actor, and suspended actors hold none.
-- **The dev cluster becomes the appliance on kind,** so the install path is what we run every day.
+- **Substrate goes in with its own installer,** in its in-cluster shape: its Postgres, snapshot storage and telemetry in the cluster. Its other shape is GKE's; EKS needs one of our own.
+- **One command builds it from nothing on k3d** (`appliance/appliance up`), from released images or from local checkouts, and CI does that for every change to `bree-infra`. The dev cluster becomes the same install, so the install path is what we run every day.
 
 ### Then EKS
 - **The same package on EKS, with the AWS module,** after the appliance works. Substrate on EKS is proven there first: IAM for `atelet` and the API server, its CSI drivers, and node images for gVisor.

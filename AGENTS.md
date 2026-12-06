@@ -27,6 +27,8 @@ into a gitignored directory here:
   (ADR 0010)
 - `builder/` → `breehq/bree-builder`: builds environments from `.bree/`
   definitions on executor pods it creates (ADRs 0016, 0023)
+- `infra/` → `breehq/bree-infra`: how Bree is installed: the release manifest,
+  the Helm package, the one-node appliance and cloud modules (ADR 0029)
 - `docs/`: vision, architecture and decisions, for the whole system
 - `config/repos.yml`: the manifest of project repos
 - `bin/`: `bootstrap` (clone what's missing), `sync` (fast-forward clean
