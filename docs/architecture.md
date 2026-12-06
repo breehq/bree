@@ -77,7 +77,7 @@ component that holds credentials.
 - **Ingress adapters**, one per surface (Slack, GitHub, Linear). Each verifies
   webhook signatures, resolves the organization and the acting principal,
   normalizes the event into an internal `Message`, and acknowledges within
-  milliseconds (for example with a 👀 reaction) so humans never wait in
+  milliseconds (for example with a thread status) so humans never wait in
   silence.
   Slack's is built ([ADR 0024](decisions/0024-slack.md)): one app per
   install, a workspace per organization, and a thread as a conversation.
