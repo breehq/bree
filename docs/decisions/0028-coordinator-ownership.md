@@ -53,7 +53,7 @@
 - The runner protocol gains an optional epoch claim, a keyed `exec`, and a log event for SIGTERM.
 - Coordinator callbacks must not block for long. Provisioning, checkout, moves and warm stages become resumable steps.
 - Claims, instances and jobs live in each cell's Postgres, and no distribution crosses a cell, so stage 3 needs nothing new.
-- **Built:** instances, claims, fencing in Postgres and at the runner, clustering, jobs, draining and handoff. What the pod must be given is in bree-core's `docs/deploying.md`. Distribution over TLS is configured by the release and hasn't been run under test.
+- **Built:** instances, claims, fencing in Postgres and at the runner, clustering, jobs, draining and handoff. What the pod must be given is in bree-core's `docs/deploying.md`. Distribution over TLS is tested: two release nodes cluster over it and refuse a certificate from another CA or none, and the two-node drain test runs over it (`bin/test-dist-tls`).
 - **A sandbox being evicted** is suspended at once, synchronously, when its agent has nothing in flight, on the runner's log entry for the signal. One whose agent is working is suspended when the run ends.
 - **Open:**
   - A short cache of credential decisions, so a Postgres failover doesn't deny model calls. It bends "fail closed".
