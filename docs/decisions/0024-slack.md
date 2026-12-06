@@ -92,6 +92,10 @@
   - When the run ends, the run's log decides the final text.
   - A reply that couldn't stream is posted whole.
   - When the reply is posted, the 👀 comes off the messages that run took in.
+- **A thread never waits in silence.**
+  - From the 👀 until the reply starts, the thread's status (`assistant.threads.setStatus`) says Bree is thinking, and why it's slow when it is: setting up its workspace, waking up, or waiting for room to work. Posting clears it.
+  - A message still waiting after 90 seconds gets one post saying so, before Slack's two-minute limit on a status runs out.
+  - A message that fails gets a post saying why, and its 👀 becomes ⚠️.
 - **Each run's reply is posted once** (`slack_posts`), and each post is audited.
   - A reply is owed from the moment its run ends: a `pending` post, written with the run's end. A sweep hands replies still owed back to their threads.
   - A post is claimed before Slack is called (`posting`), and Slack's answer is kept after (`posted`, with the message's `ts`). A streamed reply keeps its message's `ts` and how much it has sent (`streaming`), so the thread's next server carries the stream on in the same message.
