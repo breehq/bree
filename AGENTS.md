@@ -54,14 +54,29 @@ something works.
 `bin/dev up` builds everything a fresh cluster needs, the sandbox image and
 agent layer included. The kind registry requires credentials (`.dev/registry/`):
 `bin/dev registry-auth` logs Docker in and gives the cluster's nodes and
-Bree's components the Secret `bree-system/bree-registry`. After it, `bin/dev core`, then run the core. With a CLI
+Bree's components the Secret `bree-system/bree-registry`. After it, `bin/dev core`, then run the core.
+
+The core always runs as at least two nodes, so a bug that needs more than one
+can't hide. `bin/dev core-node 1` and `bin/dev core-node 2`, each in its own
+terminal, run nodes on ports 4100 and 4200 (webhooks on the next port up),
+named `core1@127.0.0.1` and `core2@127.0.0.1` and clustered through
+`BREE_CLUSTER_NODES` and `~/.erlang.cookie`. Node 2 builds in
+`core/_build/node2`. While a node runs, `core.bree-dev.svc` has an endpoint for
+it, so sandboxes' and gateways' calls land on every node. Both share
+`BREE_PUBLIC_URL` and `BREE_WEBHOOK_URL`, taken from the environment and kept
+in `.dev/core.env`. Log lines carry their `node`.
+
+With a CLI
 signed in as an owner of the `smoke` organization, `bin/dev smoke` checks the
 task path end to end: it builds the `demo` environment of a connected
 repository (`breehq/demo`: Postgres from its official image, seeded in
 a cached step that keeps its data, and a web server rendering a page from it), asks Bree for a
 task there that fetches that page, then steers the task directly and starts
-one without a conversation. Run it after changes that touch builds,
-sandboxes or the core's orchestration.
+one without a conversation. It refuses to run unless two or more nodes are
+ready and see each other, sends its API calls round robin across them through
+`dev/core-proxy` (the CLI's `BREE_SERVER`), and ends by listing which node
+claimed each coordinator. `bin/dev smoke --check` stops after those checks.
+Run it after changes that touch builds, sandboxes or the core's orchestration.
 
 Slack ([ADR 0024](docs/decisions/0024-slack.md)) is tested in the
 `bree-bot-dev` workspace: `bree slack app create` with an app configuration

@@ -12,6 +12,7 @@
 #   bin/dev observability  deploy log collection and VictoriaLogs (ADR 0015)
 #   bin/dev logs     query the cluster's logs: bin/dev logs '<LogsQL>' [limit]
 #   bin/dev core     connect a locally run bree-core to the cluster (identity, port-forwards, Service)
+#   bin/dev core-node N  run core node N (1, 2, …) in the foreground, clustered with the others
 #   bin/dev core-identity  renew the core's identity now (bin/dev core renews it every 6h)
 #   bin/dev core-down  stop the port-forwards
 #   bin/dev sandbox  build the sandbox image and agent layer (the substrate repo's bin/dev-deploy)
@@ -305,7 +306,6 @@ put_secret() {
 }
 
 RUN="$DEV/run"
-CORE_PORT="${BREE_CORE_PORT:-4100}"
 FORWARDS="api:18443 atenet-router:18444 idp:18445"
 
 core_down() {
@@ -343,28 +343,72 @@ core() {
     echo $! > "$RUN/pf-builder.pid"
     say "port-forward bree-builder → localhost:$BUILDER_PORT"
   fi
-  addr="$(ip -4 route get 1.1.1.1 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}')"
-  [ -n "$addr" ] || die "can't find this machine's address"
   k get namespace bree-dev >/dev/null 2>&1 || k create namespace bree-dev >/dev/null
+  # Each running node adds its own endpoint (bin/dev core-node).
   k apply -f - >/dev/null <<YAML
 apiVersion: v1
 kind: Service
 metadata: {name: core, namespace: bree-dev}
 spec:
-  ports: [{name: http, port: 80, targetPort: $CORE_PORT}]
----
+  ports: [{name: http, port: 80}]
+YAML
+  say "Service core.bree-dev.svc → each node run with bin/dev core-node"
+  ship_core_logs
+}
+
+vm_addr() {
+  ip -4 route get 1.1.1.1 | awk '{for (i=1;i<NF;i++) if ($i=="src") print $(i+1)}'
+}
+
+CORE_NODES="${BREE_CORE_NODES:-2}"
+
+# Core node N in the foreground: ports 4N00 (HTTP) and 4N01 (webhooks), named
+# coreN@127.0.0.1 and connected to the other nodes. Node 1 builds in _build,
+# the others in _build/nodeN. While it runs, core.bree-dev.svc sends it traffic.
+core_node() {
+  local n="${1:-}"
+  [[ "$n" =~ ^[1-9]$ ]] || die "usage: bin/dev core-node <1-9>"
+  local port=$((4000 + 100 * n)) addr peers="" i
+  k -n bree-dev get svc core >/dev/null 2>&1 || die "no Service core.bree-dev.svc: run bin/dev core first"
+  addr="$(vm_addr)"
+  [ -n "$addr" ] || die "can't find this machine's address"
+
+  # The public URLs are the install's, the same on every node; kept out of the repo.
+  local saved="$DEV/core.env"
+  if [ -n "${BREE_PUBLIC_URL:-}" ] || [ -n "${BREE_WEBHOOK_URL:-}" ]; then
+    (umask 077; for v in BREE_PUBLIC_URL BREE_WEBHOOK_URL; do
+      [ -n "${!v:-}" ] && printf '%s=%q\n' "$v" "${!v}"
+    done > "$saved")
+  elif [ -f "$saved" ]; then
+    set -a; source "$saved"; set +a
+  fi
+
+  for i in $(seq 1 "$CORE_NODES"); do peers="${peers:+$peers,}core$i@127.0.0.1"; done
+
+  local slice="core-node-$n"
+  k apply -f - >/dev/null <<YAML
 apiVersion: discovery.k8s.io/v1
 kind: EndpointSlice
 metadata:
-  name: core-dev
+  name: $slice
   namespace: bree-dev
   labels: {kubernetes.io/service-name: core}
 addressType: IPv4
-ports: [{name: http, port: $CORE_PORT}]
+ports: [{name: http, port: $port}]
 endpoints: [{addresses: ["$addr"]}]
 YAML
-  say "Service core.bree-dev.svc → $addr:$CORE_PORT"
-  ship_core_logs
+  trap "kubectl --context '$CONTEXT' -n bree-dev delete endpointslice $slice --ignore-not-found >/dev/null" EXIT
+  say "core$n@127.0.0.1 on :$port and :$((port + 1)); core.bree-dev.svc → $addr:$port"
+
+  local build=()
+  [ "$n" = 1 ] || build=(MIX_BUILD_PATH="$(repo_dir core)/_build/node$n")
+  local run=(elixir --name "core$n@127.0.0.1" -S mix phx.server)
+  command -v elixir >/dev/null || run=(nix develop -c "${run[@]}")
+  # Distribution listens on loopback only. The nodes share ~/.erlang.cookie, which stays out of argv.
+  (cd "$(repo_dir core)" && env "${build[@]}" PORT="$port" BREE_WEBHOOK_PORT="$((port + 1))" \
+    BREE_CLUSTER_NODES="$peers" \
+    ELIXIR_ERL_OPTIONS="-kernel inet_dist_use_interface {127,0,0,1} ${ELIXIR_ERL_OPTIONS:-}" \
+    "${run[@]}")
 }
 
 core_identity() {
@@ -412,6 +456,7 @@ case "${1:-}" in
   secret) shift; put_secret "$@" ;;
   core) core ;;
   core-identity) core_identity ;;
+  core-node) shift; core_node "$@" ;;
   egress) egress ;;
   builder) builder ;;
   sandbox) sandbox ;;
@@ -427,5 +472,5 @@ case "${1:-}" in
   registry-auth) registry_auth ;;
   registry-gc) registry_gc ;;
   setup) shift; source_tree; (cd "$SRC" && go run ./cmd/ate-setup "$@") ;;
-  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

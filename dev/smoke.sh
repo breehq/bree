@@ -5,6 +5,10 @@
 # breehq/demo), then asks Bree for a task in that repository and checks
 # the workspace's seeded database.
 #
+# It runs only against two or more clustered core nodes (bin/dev core-node),
+# and spreads its API calls across them through dev/core-proxy. With --check it
+# stops once that's established.
+#
 # Needs a CLI profile signed in as an owner of `smoke` with the write scope and
 # a linked GitHub account (BREE_CONFIG_DIR picks its config), the repository
 # connected and added (bree git connect github; bree git repos add), and a
@@ -12,13 +16,71 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../bin/lib/common.sh"
 
-agent=true
+agent=true check=false
 for a in "$@"; do
   case "$a" in
     --no-agent) agent=false ;;
-    *) die "usage: bin/dev smoke [--no-agent]" ;;
+    --check) check=true ;;
+    *) die "usage: bin/dev smoke [--no-agent | --check]" ;;
   esac
 done
+
+since="$(date -u +%FT%T)"
+proxy_pid="" log=""
+cleanup() {
+  [ -n "$proxy_pid" ] && kill "$proxy_pid" 2>/dev/null
+  [ -n "$log" ] && rm -f "$log"
+  $check && return
+  say "coordinators claimed during the run, and the node that owned each:"
+  jq -r --arg since "$since" 'select(.msg == "coordinator claimed" and .time >= $since)
+    | "  \(.claim) epoch \(.epoch) on \(.node)"' "$ROOT/.dev/run/core.jsonl" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+# The core nodes are the Service's endpoints, one per bin/dev core-node.
+slices="$("$ROOT/bin/dev" kubectl -n bree-dev get endpointslices -l kubernetes.io/service-name=core -o json \
+  | jq -r '.items[] | "\(.metadata.name) \(.endpoints[0].addresses[0]) \(.ports[0].port)"')"
+nodes=() backends=()
+while read -r name addr port; do
+  [ -n "$name" ] || continue
+  [[ "$name" =~ ^core-node-([1-9])$ ]] || die "core.bree-dev.svc has endpoint $name, which isn't a node run by bin/dev core-node"
+  n="${BASH_REMATCH[1]}"
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$addr:$port/readyz" || true)"
+  [ "$code" = 200 ] || die "core$n at $addr:$port isn't ready (/readyz: $code)"
+  nodes+=("core$n@127.0.0.1") backends+=("http://127.0.0.1:$port")
+done <<<"$slices"
+[ "${#nodes[@]}" -ge 2 ] || die "the smoke test needs at least two core nodes; ${#nodes[@]} ready. Run bin/dev core-node 1 and bin/dev core-node 2"
+say "core nodes ready: ${nodes[*]}"
+
+# Each node's view of the cluster, asked by a hidden node so it isn't counted.
+probe=(elixir --name "smoke-probe-$$@127.0.0.1" --erl "-hidden" -e '
+  for n <- System.argv() do
+    case :rpc.call(String.to_atom(n), Node, :list, [], 5_000) do
+      peers when is_list(peers) -> IO.puts("#{n} #{Enum.join(peers, ",")}")
+      _ -> IO.puts("#{n} unreachable")
+    end
+  end' "${nodes[@]}")
+command -v elixir >/dev/null || probe=(nix develop "$(repo_dir core)" -c "${probe[@]}")
+view="$(ELIXIR_ERL_OPTIONS="-kernel inet_dist_use_interface {127,0,0,1}" "${probe[@]}")" || die "couldn't ask the nodes who they see"
+for n in "${nodes[@]}"; do
+  peers="$(awk -v n="$n" '$1 == n {print $2}' <<<"$view")"
+  for m in "${nodes[@]}"; do
+    [ "$m" = "$n" ] || [[ ",$peers," == *",$m,"* ]] || die "$n doesn't see $m (it sees: ${peers:-nothing})"
+  done
+done
+say "the nodes see each other"
+
+PROXY_ADDR="127.0.0.1:${SMOKE_PROXY_PORT:-4090}"
+mkdir -p "$ROOT/.dev/bin"
+(cd "$ROOT/dev/core-proxy" && CGO_ENABLED=0 go build -o "$ROOT/.dev/bin/core-proxy" .)
+"$ROOT/.dev/bin/core-proxy" -listen "$PROXY_ADDR" -backends "$(IFS=,; echo "${backends[*]}")" 2>/dev/null &
+proxy_pid=$!
+for _ in $(seq 1 20); do curl -fs -o /dev/null "http://$PROXY_ADDR/readyz" && break; sleep 0.25; done
+seen="$(for _ in "${backends[@]}"; do curl -fs -D - -o /dev/null "http://$PROXY_ADDR/readyz" | tr -d '\r' | awk -F': ' 'tolower($1) == "x-bree-core" {print $2}'; done | sort -u | wc -l)"
+[ "$seen" -eq "${#backends[@]}" ] || die "core-proxy reached $seen of ${#backends[@]} nodes"
+export BREE_SERVER="http://$PROXY_ADDR"
+say "API calls go round robin across ${#nodes[@]} nodes (core-proxy on $PROXY_ADDR)"
+$check && exit 0
 
 REPO="${SMOKE_REPO:-breehq/demo}"
 CLI_DIR="$(repo_dir cli)"
@@ -46,7 +108,6 @@ b git repos list | jq -e --arg r "$REPO" '.repositories[] | select(.path == $r)'
 
 step "build $REPO's demo environment"
 log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
 if ! b git repos build "$REPO" --environment demo > "$log"; then
   jq -r 'select(.event == "build.failed") | .message' "$log" >&2
   die "the build failed"
