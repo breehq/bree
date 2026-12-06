@@ -32,7 +32,7 @@ cleanup() {
   [ -n "$log" ] && rm -f "$log"
   $check && return
   say "coordinators claimed during the run, and the node that owned each:"
-  jq -r --arg since "$since" 'select(.msg == "coordinator claimed" and .time >= $since)
+  jq -rR --arg since "$since" 'fromjson? | select(.msg == "coordinator claimed" and .time >= $since)
     | "  \(.claim) epoch \(.epoch) on \(.node)"' "$ROOT/.dev/run/core.jsonl" 2>/dev/null || true
 }
 trap cleanup EXIT
