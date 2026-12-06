@@ -1,6 +1,6 @@
 # 0011: People, sign-in and onboarding
 
-**Status:** Accepted, 2026-11-26.
+**Status:** Accepted, 2026-11-26. Amended 2026-12-06: GitHub sign-in goes through the install's GitHub App, which the setup code creates.
 
 ## Context
 - Bree is for whole teams. PMs, designers and support people talk to it in Slack and Linear, and many of them have no GitHub account.
@@ -34,7 +34,7 @@ Otherwise, sign-in stops with "you need an invitation". An install can't be join
 
 **Fresh install:**
 1. The server starts with no organizations and logs a one-time setup code. An operator with server access can mint a new one at any time.
-2. `bree auth signup --setup-code …` signs the person in and makes them an instance admin.
+2. `bree auth signup --setup-code …` signs the person in and makes them an instance admin. If the install has no GitHub App yet, the sign-in page offers to create it, and the person signs in with it once GitHub hands it back (below).
 3. `bree orgs create` creates the organization, with that person as its owner and Bree's principal inside it.
 4. `bree invites create --email …` invites the next people. They run `bree auth signup`, sign in, and accept the invitation. No email has to be sent: the invitation matches on a verified email.
 
@@ -51,10 +51,12 @@ Otherwise, sign-in stops with "you need an invitation". An install can't be join
 ## Consequences
 - A team can start in Slack with no GitHub, and SSO can come later without migrating anyone.
 - With closed signup, a self-hoster doesn't need an allowlist. Hosted or open signup would be a setting added later.
-- **Self-hosted GitHub sign-in.** Each install needs its own GitHub App (or OAuth app) credentials. GitHub's app-manifest flow can create the app from one URL the CLI opens. Until that exists, the credentials come from configuration.
+- **GitHub sign-in uses the install's GitHub App** ([ADR 0017](0017-git-providers.md)): one app per install signs people in, links their accounts and works in repositories. Nothing about it is configured; it's created through GitHub's manifest flow and kept in instance secrets.
+  - **Who may create it:** a signed-in instance admin, or, before anyone can sign in, a browser approving a sign-up that carries a usable setup code. The setup code never leaves the CLI: the browser holds only the device code it's approving.
+  - **Then sign-in:** GitHub returns to the core with the new app, and the core sends the browser straight on to sign in with it. The app asks for read access to email addresses, so the core can read verified emails.
+  - **GitHub can't deliver webhooks to a private address.** An install on one (localhost, a private network) gets an app without a webhook; it signs people in and works in repositories, but hears nothing from GitHub. Adding a webhook to such an app later isn't built yet.
 - **Dev sign-in.** Development has a "dev" provider that takes any email. It exists only when dev routes are compiled in, so the flows can be tested without GitHub.
 - **Open:**
   - Until OIDC or email codes ship, GitHub is the only provider a production install can offer, so in practice it's required. That must change before real use.
   - ~~Creating an organization doesn't yet provision its Substrate atespace, templates and credentials.~~ Resolved by [0012](0012-org-runtime-and-secrets.md).
-  - The manifest flow for the GitHub App, and where the core stores the app's credentials (instance-level secret storage).
   - Removing members, transferring ownership, and recovering an account when its only identity is lost.

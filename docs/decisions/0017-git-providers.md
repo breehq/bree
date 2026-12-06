@@ -30,7 +30,7 @@
 - An environment may name a repository and the path of its definition. A build records its source: an upload, or a repository, ref and commit.
 
 ### GitHub, the first provider
-- Each install creates its own GitHub App through GitHub's manifest flow, started from the CLI (`bree git connect github`) and finished in the browser. The core keeps the app's private key and webhook secret in instance-level secret storage, encrypted with the install key (0012).
+- Each install creates its own GitHub App through GitHub's manifest flow, started from the CLI (`bree git connect github`), or from the sign-in page of a fresh install (ADR 0011), and finished in the browser. The same app signs people in. The core keeps the app's private key and webhook secret in instance-level secret storage, encrypted with the install key (0012).
 - A GitHub organization or account installs the app: that installation is a connection. An owner connects one with `bree git connect github`, and can connect only an installation GitHub says their linked account can reach. An installation belongs to one organization.
 - A person links their account by authorizing the app (`bree auth link github`), which gives Bree a user token that acts as them. The core keeps it sealed by the install keyring and refreshes it; when it can't, the person links again.
 - Repositories are added through the connection for their owner (`bree git repos add owner/name`).
