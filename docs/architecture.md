@@ -161,9 +161,10 @@ delete actors.
 What the platform gives us, and what it means for the design:
 
 - **Suspension is explicit.** Nothing suspends on idle. The agent coordinator
-  suspends a session once it has nothing in flight, after a grace period so
-  that follow-ups find it warm: 30 seconds for a task's agent, 5 minutes for a
-  conversation's front agent, since people pause between messages.
+  suspends a session once it has nothing in flight. A conversation's front
+  agent is light, so it suspends as each turn ends and frees its worker; a
+  suspend and a resume each take under a second. A task's agent waits 30
+  seconds first, so quick follow-ups find it warm.
 - **A request resumes a suspended actor.** Traffic sent through Substrate's
   router wakes a suspended actor and is delivered once it is running. So the
   core doesn't need to resume a session before sending it a message.
