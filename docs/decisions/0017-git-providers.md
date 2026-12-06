@@ -59,6 +59,7 @@
 ### Webhooks: a listener of their own
 - Webhooks arrive on their own server and port, which serves only `POST /webhooks/<provider>`. It's the only part of the core meant to face the internet, so exposing it exposes nothing else.
 - Every delivery's signature is checked over the raw body before the body is read as data. Without a configured secret every delivery is refused. A delivery is taken once by its id: providers sign the body but not a time.
+- A valid signature proves only that the provider sent a delivery, and anyone can install a public app. A delivery through an installation no organization connected is ignored before anything is written, and a push is owed to a repository only through the connection it was added under.
 
 ### Later
 - **Each provider's surface:** webhooks, Bree mentioned in issues and pull requests, builds on push so a branch's environment is warm before anyone asks, and build results as checks.
