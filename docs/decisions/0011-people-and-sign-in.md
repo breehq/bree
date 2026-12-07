@@ -53,7 +53,7 @@ Otherwise, sign-in stops with "you need an invitation". An install can't be join
 - With closed signup, a self-hoster doesn't need an allowlist. Hosted or open signup would be a setting added later.
 - **GitHub sign-in uses the install's GitHub App** ([ADR 0017](0017-git-providers.md)): one app per install signs people in, links their accounts and works in repositories. Nothing about it is configured; it's created through GitHub's manifest flow and kept in instance secrets.
   - **Who may create it:** a signed-in instance admin, or, before anyone can sign in, a browser approving a sign-up that carries a usable setup code. The setup code never leaves the CLI: the browser holds only the device code it's approving.
-  - **Then sign-in:** GitHub returns to the core with the new app, and the core sends the browser straight on to sign in with it. The app asks for read access to email addresses, so the core can read verified emails.
+  - **Then sign-in:** GitHub returns to the core with the new app, and the core sends the browser straight on to sign in with it. GitHub doesn't let a manifest ask for account permissions, so the page after creation sends the app's owner to grant it read access to email addresses, which the core needs for verified emails. A sign-in without it says where to grant it.
   - **GitHub can't deliver webhooks to a private address.** An install on one (localhost, a private network) gets an app without a webhook; it signs people in and works in repositories, but hears nothing from GitHub. Adding a webhook to such an app later isn't built yet.
 - **Dev sign-in.** Development has a "dev" provider that takes any email. It exists only when dev routes are compiled in, so the flows can be tested without GitHub.
 - **Open:**
