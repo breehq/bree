@@ -91,18 +91,20 @@
 - **A reply streams while the agent writes** (`chat.startStream` / `appendStream` / `stopStream`).
   - When the run ends, the run's log decides the final text.
   - A reply that couldn't stream is posted whole.
-- **A thread never waits in silence.**
-  - From the moment a message is taken in until the reply starts, the thread's status (`assistant.threads.setStatus`) says Bree is thinking, and why it's slow when it is: setting up its workspace, waking up, or waiting for room to work. Posting clears it.
+- **A thread never waits in silence.** Bree shows what it's doing and why it waits, with as much detail as helps, but only in places that update in place or go away: the thread's status, reactions it removes, the task's status message, ephemeral notices. A change of state never adds a post of its own.
+  - From the moment a message is taken in until the reply starts, the thread's status (`assistant.threads.setStatus`) says Bree is thinking, and why it's slow when it is: setting up its workspace (creating its sandbox, the first time, or waiting for the organization's runtime), waking up, or waiting for room to work. Posting clears it.
+  - Slack shows a thread's status only inside the thread. So a message that starts a thread, where whoever sent it is looking at the channel, gets a 👀 reaction when it's taken in, removed once the reply starts or when the message fails. A reply inside a thread gets only the status.
   - A message still waiting after 90 seconds gets one post saying so, before Slack's two-minute limit on a status runs out.
   - A message that fails gets a post saying why, and a ⚠️ reaction that stays after the thread moves on.
+  - **What an owner must fix is said plainly.** When the agent's sandbox can't be set up because the organization's runtime failed, or because it has no model credential, the post names the organization and the command an owner runs (`bree orgs retry`, `bree secrets set anthropic`). The failure carries a code for this (`runtime_failed`, `no_model_access`), never matched from its text; the detail stays in the logs and `bree orgs show`. Anything else is "a problem on my side", with the error.
 - **Each run's reply is posted once** (`slack_posts`), and each post is audited.
   - A reply is owed from the moment its run ends: a `pending` post, written with the run's end. A sweep hands replies still owed back to their threads.
   - A post is claimed before Slack is called (`posting`), and Slack's answer is kept after (`posted`, with the message's `ts`). A streamed reply keeps its message's `ts` and how much it has sent (`streaming`), so the thread's next server carries the stream on in the same message.
   - **A missing post is better than a second one.** A claim left without an answer for longer than any call to Slack lasts was made by a server that stopped mid-call, and Slack may or may not have the post. It's marked `abandoned`, logged as an error with its run, task or message, and never posted again.
 - **A failed run with no output** gets a short apology naming the run.
-- **Each task started from the thread has one status message there,** edited as the task changes. It shows:
-  - the status, repository, branch and pull request;
-  - how to follow the task from the CLI;
+- **Each task started from the thread has one status message there,** edited as the task changes, at most once every few seconds so a fast build can't run into Slack's rate limits. It shows:
+  - the status, repository, branch and pull request. While the task works, the status says what it waits for: its environment's build, with the steps running and how many are done (and `bree builds follow <build>`), then its workspace being set up, then working;
+  - how to follow the task from the CLI (`bree tasks show <task>`);
   - Stop and Cancel buttons while they mean something.
 - **A button press is checked for the person who pressed it:**
   - they must be linked, be a member and be able to see the task;
