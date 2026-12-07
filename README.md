@@ -2,33 +2,10 @@
 
 **AI agents for serious engineering work, done as a team.**
 
-Bree gives a team's agents what real engineering needs: the full application
-environment to work in, built fast and the same way every time; workspaces
-that survive idle hours, restarts and moves; and security boundaries strict
-enough for compliance. A task starts in a running copy of the app, with the
-database seeded and the dev server up, works on a branch, and opens a pull
-request as the person who asked.
-
-The team shares one Bree. Anyone can hand it work, from the CLI or Slack, and
-anyone can follow the work and steer it. Skills, tools and policies are
-set up once for the whole organization.
-
-> Bree is the town where every road meets, and everyone ends up in the same common room.
-
-## Why Bree
-
-Starting an agent in the cloud is the easy part. The hard parts are the ones
-engineering teams already care about:
-
-- Can the agent run the real application, with its services and data, or is
-  it guessing from source?
-- Is its environment reproducible, and fast to get, or does each task pay for
-  a cold setup?
-- Does its work survive a long-running task, an idle night or a restart?
-- Can it act without holding credentials, as the right person, inside rules
-  the company sets and an auditor can check?
-
-Bree is built around those questions.
+Mention @Bree in a Slack thread: *"signup fails when the email has a plus
+sign."* Bree starts a task in a running copy of your app, with its database
+seeded and dev server up. It reproduces the bug, fixes it on a branch, and
+opens a pull request in your name.
 
 ## What makes Bree different
 
