@@ -1,6 +1,6 @@
 # 0011: People, sign-in and onboarding
 
-**Status:** Accepted, 2026-11-26. Amended 2026-12-06: GitHub sign-in goes through the install's GitHub App, which the setup code creates.
+**Status:** Accepted, 2026-11-26. Amended 2026-12-06: GitHub sign-in goes through the install's GitHub App, which the setup code creates. Amended 2026-12-07: invitations have links, which Bree can send in Slack.
 
 ## Context
 - Bree is for whole teams. PMs, designers and support people talk to it in Slack and Linear, and many of them have no GitHub account.
@@ -36,7 +36,14 @@ Otherwise, sign-in stops with "you need an invitation". An install can't be join
 1. The server starts with no organizations and logs a one-time setup code. An operator with server access can mint a new one at any time.
 2. `bree auth signup --setup-code …` signs the person in and makes them an instance admin. If the install has no GitHub App yet, the sign-in page offers to create it, and the person signs in with it once GitHub hands it back (below).
 3. `bree orgs create` creates the organization, with that person as its owner and Bree's principal inside it.
-4. `bree invites create --email …` invites the next people. They run `bree auth signup`, sign in, and accept the invitation. No email has to be sent: the invitation matches on a verified email.
+4. `bree invites create --email …` invites the next people, and prints the invitation's link. They open it, sign in, and join. No email has to be sent: the invitation matches on a verified email.
+
+**Invitation links:**
+- **A link is a way to the invitation, not a way in.** Whoever opens it still signs in, and joins only if one of their verified emails is the invited one. A forwarded link is useless to anyone else.
+- **It works once, until the invitation expires.** Only its hash is kept, and creating the invitation again gives it a new link and retires the old one, so an owner who lost it gets another.
+- **Bree can deliver it in Slack.** With `--slack @name` (or a member id), Bree sends the link as a direct message in the organization's connected workspace. Naming them in Slack proves nothing about them, for the same reason linking never matches on email. When sending fails, the invitation stands and the owner is told why, with the link to share instead.
+- **After joining, the page offers the next step:** linking their Slack account in each connected workspace, and signing in the CLI.
+- **The CLI still works without a link:** `bree auth signup`, then `bree invites accept`.
 
 **CLI sign-in** is the OAuth device flow (RFC 8628) against the core (bree-cli design A1–A10). The browser pages are: sign in, approve the device (which names the client), and the result. They are the only web UI.
 
