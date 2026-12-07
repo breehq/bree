@@ -7,6 +7,9 @@ sign."* Bree starts a task in a running copy of your app, with its database
 seeded and dev server up. It reproduces the bug, fixes it on a branch, and
 opens a pull request in your name.
 
+Bree runs on your own Kubernetes cluster, next to your code, data and
+credentials.
+
 ## What makes Bree different
 
 ### The environment is code
