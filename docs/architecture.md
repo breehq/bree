@@ -486,12 +486,13 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `breehq/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
 | `breehq/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
 | `breehq/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
+| `breehq/bree-infra` | `infra/` | How Bree is installed ([ADR 0029](decisions/0029-installs.md)): the release manifest, the Helm chart, the one-node appliance and, later, cloud modules |
 
 Planned, created when their first code lands:
 
 | Repo | What |
 |---|---|
-| `bree-infra` | Cloud foundations: accounts, clusters, Postgres, KMS, object storage, DNS, environments. Has tighter access than the rest |
+| `bree-ops` | Bree's own hosted install, using `bree-infra` like any company: its accounts, state and environments. Private |
 | `bree-evals` | Scenario suites, session replays and the harness conformance suite |
 | `bree-skills` | First-party skills and playbooks shipped to organizations |
 | `bree-site` | bree.bot website and public docs |

@@ -230,6 +230,7 @@ A surface is an adapter, not a new product.
 | [`bree-egress`](https://github.com/breehq/bree-egress) | Credentials for Substrate's egress gateway, and the git gateway |
 | [`bree-substrate`](https://github.com/breehq/bree-substrate) | Bree's Agent Substrate setup: worker pools, sandbox network policy, sandbox images |
 | [`bree-cli`](https://github.com/breehq/bree-cli) | The `bree` CLI |
+| [`bree-infra`](https://github.com/breehq/bree-infra) | How Bree is installed: the release manifest, the Helm chart, the one-node appliance |
 
 ## Decisions
 
@@ -242,7 +243,11 @@ with its context and consequences. For example:
 
 ## Getting started
 
-This is the **home repo**: it holds the docs and decisions, and brings the
+To run Bree, install it on Kubernetes with [`bree-infra`](https://github.com/breehq/bree-infra):
+[Setting up Bree from scratch](https://github.com/breehq/bree-infra/blob/main/docs/setup.md)
+goes from a fresh machine to a working install.
+
+To work on Bree: this is the **home repo**: it holds the docs and decisions, and brings the
 project repos together.
 
 ```bash
