@@ -63,8 +63,11 @@
   ```
   Each one is a read-only file, `/run/secrets/<name>`, on a tmpfs that only that step's container mounts, for that run. `/run` is never part of a layer (0023), and image services beside the step don't see it. Secrets aren't offered as environment variables, which leak to child processes and `/proc`.
 - **A step's key covers each secret's name and version, never its value** or a hash of it. Setting a secret again reruns the steps that mount it, and the step's log says so.
-- **Only trusted builds receive mounted values.** Another build that reaches such a step, with no recorded result for it, fails there. The failure names the secret and the approve command. The step's key needs only the version, so another build reuses a trusted build's result for an unchanged step.
-- **An owner can approve:** `bree builds approve <build> --secret <name>` builds it again, with the same source and task, and with those secrets released to it. The approval is audited (`build.secrets_approved`). An agent can't approve.
+- **Only trusted builds receive mounted values,** unless an owner approved the secret for the environment. Another build that reaches such a step, with no recorded result for it, fails there. The step's key needs only the version, so another build reuses a trusted build's result for an unchanged step.
+- **An owner approves a secret once per environment.** `bree builds approve <build> --secret <name>` approves it for that build's environment in its repository, then builds it again with the same source and task. Every later build of that environment receives it, mounted or at egress, whoever starts the build and whatever branch it builds. An agent can't approve.
+  - An approval ends when an owner revokes it (`bree builds approvals revoke <id>`) or the secret is deleted. A new value keeps it. A grant that no longer covers the repository releases nothing, approval or not.
+  - Approvals are audited (`build.secrets_approved`, `build.secrets_revoked`), and so is each release.
+  - A failed build that was refused secrets names every one of them, mounted or at egress, with the approve command, so one approval covers what the environment needs.
 - **Output is checked.**
   - The executor masks every value a step received in its log, egress credentials included.
   - A step that printed a mounted value fails.
@@ -78,10 +81,11 @@ The builder pulls base and service images with a secret granted `images` for the
 
 ## Consequences
 - **Rule 2 holds.** No session receives a secret. An agent can use a granted credential, through its gateway, and only at the hosts its grant names. A response that echoes the credential back would show it to the agent, as it would for a model credential. An agent can change and build an environment, but only a merge to the default branch or an owner's approval puts a mounted secret in a step it wrote.
+- **An approval gives the secret to the agents that build the environment.** They can change its steps on a branch, and a step can send the secret to a host or write it into the snapshot their workspace starts from. No one reviews that change first. An owner approves what they'd hand anyone working in the repository, and keeps other secrets to trusted builds. Asking again per tree or per build would add friction without telling the owner anything new.
 - **Teams can build against private registries, private dependencies and private images,** and give agents credentials for other APIs, without putting a credential in the repository. `bree models` is gone.
 - **A tool that ignores those variables, or pins certificates,** can't use a credential for an intercepted host. Other hosts are unaffected.
 - **A mounted secret can still leave** through a host the egress policy allows, or in a form the scan doesn't catch. The grant and the trust rule limit who can write a step that does it.
-- **A task agent isn't told about an approved build.** The person who approved it says so in the thread.
+- **A task agent isn't told about the build an approval starts.** The person who approved it says so in the thread; later builds of the environment succeed on their own.
 - **Open:**
   - Short-lived credentials by federation (OIDC tokens a step trades with a cloud or registry) instead of stored ones.
   - Git dependencies fetched through the git gateway as the build's principal, instead of a stored token.
