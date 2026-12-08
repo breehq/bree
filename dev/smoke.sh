@@ -102,6 +102,11 @@ b() { "$BREE" --org "$slug" --json "$@"; }
 
 step "organization $slug"
 b secrets set anthropic < "$SECRET" >/dev/null
+# Fixture values for $REPO's secrets environment (ADR 0025): they unlock nothing.
+printf '%s' 'bree demo fixture: seed key' |
+  b secrets set seed-key --mount --repository "$REPO" >/dev/null
+printf '%s' 'bree demo fixture: egress header' |
+  b secrets set demo-egress --egress-host httpbin.org --for builds --header X-Bree-Test --repository "$REPO" >/dev/null
 b orgs show --wait >/dev/null || die "the organization's runtime didn't become ready: bree --org $slug orgs show"
 b git repos list | jq -e --arg r "$REPO" '.repositories[] | select(.path == $r)' >/dev/null \
   || die "$REPO isn't one of $slug's repositories: bree --org $slug git repos add $REPO"
@@ -113,6 +118,14 @@ if ! b git repos build "$REPO" --environment demo > "$log"; then
   die "the build failed"
 fi
 jq -r 'select(.event == "build.step") | "  \(.step) \(.status) \(.seconds // "")"' "$log" | grep -v running || true
+
+if [ "$REPO" = breehq/demo ]; then
+  step "build $REPO's secrets environment: a mounted secret, and one added at egress"
+  if ! b git repos build "$REPO" --environment secrets > "$log"; then
+    jq -r 'select(.event == "build.failed") | .message' "$log" >&2
+    die "the secrets build failed"
+  fi
+fi
 jq -r 'select(.event == "build.reused") | "  warm reused from a ready build with the same image and runtime"' "$log"
 tag="$(jq -r 'select(.event == "build.ready") | .warm_tag' "$log")"
 [ -n "$tag" ] || die "the build ended without a warm tag"

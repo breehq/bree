@@ -16,7 +16,7 @@
 ### Environments are keyed by what they're built from
 - **The builder computes an environment's digest** whenever it reads a source: the definition's text, the files its steps' and warm stage's `inputs` match (by path, mode and content), the agent layer, and the version of the build rules. Two commits with the same digest build the same image.
 - **A build is reused by digest,** not by tree: a task on a commit that changed only code starts from the existing build.
-- **A push builds what changed.** On a push to a branch of a connected repository, the core fetches it and builds each environment whose digest has no build yet, as Bree, so the tasks that start on it don't wait.
+- **A push builds what changed.** On a push to a branch of a connected repository, the core fetches it and builds each environment whose digest has no build yet, as Bree, so the tasks that start on it don't wait. A digest whose build failed isn't built again by a push, which would fail the same way: it's built again when its definition or contents change, when the organization's secrets change (it may have failed for want of one), or when someone asks.
 
 ### Task agents change their environment
 Task agents get four tools:
