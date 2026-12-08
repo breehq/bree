@@ -119,6 +119,11 @@ if ! b git repos build "$REPO" --environment demo > "$log"; then
 fi
 jq -r 'select(.event == "build.step") | "  \(.step) \(.status) \(.seconds // "")"' "$log" | grep -v running || true
 
+jq -r 'select(.event == "build.reused") | "  warm reused from a ready build with the same image and runtime"' "$log"
+tag="$(jq -r 'select(.event == "build.ready") | .warm_tag' "$log")"
+[ -n "$tag" ] || die "the build ended without a warm tag"
+say "  ready: $tag"
+
 if [ "$REPO" = breehq/demo ]; then
   step "build $REPO's secrets environment: a mounted secret, and one added at egress"
   if ! b git repos build "$REPO" --environment secrets > "$log"; then
@@ -126,10 +131,6 @@ if [ "$REPO" = breehq/demo ]; then
     die "the secrets build failed"
   fi
 fi
-jq -r 'select(.event == "build.reused") | "  warm reused from a ready build with the same image and runtime"' "$log"
-tag="$(jq -r 'select(.event == "build.ready") | .warm_tag' "$log")"
-[ -n "$tag" ] || die "the build ended without a warm tag"
-say "  ready: $tag"
 
 $agent || { step "done (without the agent check)"; exit 0; }
 
