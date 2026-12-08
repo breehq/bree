@@ -418,6 +418,14 @@ human widens the intent or says no.
   answers its questions (`bree_help`), skills hold procedures, and the core
   leaves one-line hints when a message makes something relevant. It checks the
   catalog before it says no.
+- **Owners can watch an organization's activity live** (`GET /api/v0/activity`,
+  `bree activity`, and the page at `/activity?org=<organization>`): Slack
+  messages and replies, runs and tool calls, tasks, build steps, the git
+  gateway's decisions, and each sandbox waking and freezing on Substrate. Events
+  are published where they happen and reach every node. Substrate has no change
+  feed, so while someone follows, the node they're on lists the organization's
+  actors a few times a second and reports each change with its exact duration,
+  from Substrate's own timestamps.
 
 ## Configuration: what the team builds together
 
