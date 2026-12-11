@@ -42,3 +42,8 @@ repos:
     repo: breehq/bree-infra
     path: infra
     description: Installs Bree on Kubernetes (release manifest, Helm package, the one-node appliance, cloud modules)
+
+  - name: extensions
+    repo: breehq/bree-extensions
+    path: extensions
+    description: Extensions SDK (@bree/extension, @bree/github), reference extensions and the extensions-repository template (TypeScript)

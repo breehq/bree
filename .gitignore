@@ -6,6 +6,7 @@
 /cli/
 /builder/
 /infra/
+/extensions/
 
 .env
 .env.local
