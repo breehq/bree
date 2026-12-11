@@ -40,7 +40,7 @@ The contract between the core and an extension's workers ([ADR 0030](decisions/0
 - `causation.principal.kind` is `human`, `bree` or `extension`; `member` is false for someone the source names who isn't a member of the organization.
 - `causation.extension` is the extension's name when its actor caused the event (directly, or through a task it started). `hops` counts how many extension-caused steps led here.
 - **Bree's own events** (`source: "bree"`):
-  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed` or `cancelled`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the actor that started the task (`task.started` isn't: that handler already has the task).
+  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed` or `cancelled`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the actor that started the task.
   - `agent_run.answered` (`run_id`, `name`, `answer`) and `agent_run.failed` (`run_id`, `name`, `error`), as `kind: "agent_run"`.
   - `wait.expired` (`wait`), `timer.fired` (`timer`), `actor.emitted` (`from`: `{type, key}`, `payload`).
   - `slack.interaction`, as `kind: "interaction"`: `button`, `label`, `value`, `person` (`handle`, `name`, `member`, `slack_user`; null when they haven't linked Slack or aren't a member), `slack_user`, `channel`, `ts`, `intent` (`id`, `action`, `arguments`, `used`; null for a button without one), `confirmed`.
@@ -219,6 +219,11 @@ Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...
 | `log` | no | `level`, `message`, `data` | |
 
 - `github.request` uses an installation token narrowed to the request's repository and the extension's GitHub permissions. Only `/repos/{owner}/{repo}/...` of granted, connected repositories. Writes are limited to pull requests (and their reviews, comments, reviewers), issues (comments, labels, assignees, reactions), check runs, statuses, and, with `merge: write`, `PUT .../pulls/{n}/merge`. GraphQL, git data, contents writes and repository administration are refused.
+- `http.request` needs two grants: the extension's permissions name the secret and the host, and the secret's own grant has an egress rule for the host with `extensions` in its `for`, which says how it's sent (a header with a prefix, or basic auth). The host is resolved once and must be public; the request is pinned to that address; no redirects; answers are capped at 1 MB.
+- `slack.post` with `own_thread` works for a thread the extension started (a top-level post, or a reply in a thread it posted), or in a channel it may listen to or route.
+- Effects that reach people or other systems are refused with `limited` once an event is 8 extension-caused steps from anything a person did. An actor that handles more than 300 deliveries in 10 minutes parks.
+- A call refused before it was sent, or that didn't reach the other side (unreachable, 429, 502, 503, 504), isn't journaled: a retry sends it again. Anything else is, and a retry gets the same answer.
+- `github.request` and `http.request` answer `ok` only for a 2xx; any other status is `failed`, with `status` and `body`, so a refused write can't pass for success.
 - `people.lookup` answers `not_found` when no member matches.
 - GitHub permissions: `pull_requests`, `issues`, `checks`, `statuses` (`read` or `write`), `contents`, `actions`, `metadata` (`read`), `merge` (`write`: merging pull requests).
 - An effect with `as: "person"` is allowed only during a delivery for an interaction whose intent names this exact action and arguments.
