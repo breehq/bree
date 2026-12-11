@@ -1,0 +1,224 @@
+# Extension protocol, version 1
+
+The contract between the core and an extension's workers ([ADR 0030](decisions/0030-extensions.md)). HTTP and JSON. Field names are `snake_case`. Times are RFC 3339 UTC strings. Unknown fields are ignored by both sides, so either can add optional fields within a version.
+
+## Transport
+
+- **The core calls the worker** at its base URL: `POST /describe`, `POST /handle`, `POST /tool`.
+- **The worker calls the core** at the `api` URL it's given, `POST <api>/<action>`, with `authorization: Bearer <token>` from the delivery or call it's working on.
+- **Signatures, core to worker:** every request carries `bree-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the worker's secret>`. A worker refuses a signature older than 5 minutes or one that doesn't verify. Hosted workers are reached only through Substrate's router, and also check it.
+- Responses are `200` with JSON. Any other status, a timeout or malformed JSON is a failed attempt.
+
+## Events
+
+```json
+{
+  "id": "0193...",               // UUIDv7
+  "seq": 1042,                   // gap-free per organization, in the core's acceptance order
+  "version": 1,
+  "source": "github",            // github | slack | bree | schedule | connector
+  "type": "pull_request",        // the source's event type
+  "action": "opened",            // payload.action for GitHub; null when the source has none
+  "received_at": "2026-12-11T09:00:00.123Z",
+  "source_delivery_id": "a1b2-...",
+  "connector": null,             // "<name>" for source=connector
+  "resources": {
+    "repository": {"id": "123456", "path": "acme/api"},   // when the event concerns a connected repository
+    "channel": {"id": "C0123"}                             // when it concerns a Slack channel
+  },
+  "causation": {
+    "principal": {"id": "...", "kind": "human", "handle": "ada", "member": true},  // null when unknown
+    "external": {"provider": "github", "login": "ada"},   // who the source says acted, when it says
+    "task_id": null, "extension": null, "actor_id": null, "event_id": null,
+    "hops": 0
+  },
+  "headers": {"x-github-event": "pull_request"},          // allowlisted only
+  "payload": { }                                           // verbatim from the source
+}
+```
+
+- `causation.principal.kind` is `human`, `bree` or `extension`; `member` is false for someone the source names who isn't a member of the organization.
+- `causation.extension` is the extension's name when its actor caused the event (directly, or through a task it started). `hops` counts how many extension-caused steps led here.
+- **Bree's own events** (`source: "bree"`):
+  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed` or `cancelled`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the actor that started the task (`task.started` isn't: that handler already has the task).
+  - `agent_run.answered` (`run_id`, `name`, `answer`) and `agent_run.failed` (`run_id`, `name`, `error`), as `kind: "agent_run"`.
+  - `wait.expired` (`wait`), `timer.fired` (`timer`), `actor.emitted` (`from`: `{type, key}`, `payload`).
+  - `slack.interaction`, as `kind: "interaction"`: `button`, `label`, `value`, `person` (`handle`, `name`, `member`, `slack_user`; null when they haven't linked Slack or aren't a member), `slack_user`, `channel`, `ts`, `intent` (`id`, `action`, `arguments`, `used`; null for a button without one), `confirmed`.
+- **Slack messages** (`source: "slack"`, `type: "message"`, `action`: the subtype or null): the payload is Slack's message event. `resources.channel.id`, and `resources.thread`: `key` (`<channel>:<thread ts or ts>`, the natural actor key), `ts`, and `extension` when an extension's actor owns the thread. Only routed channels, owned threads and listened channels enter the stream.
+- **Schedules** (`source: "schedule"`, `type`: the schedule's id; payload `schedule`, `at`), delivered as `kind: "event"` with `subscription: "schedule:<id>"`.
+
+## Manifest: `POST /describe`
+
+Request: `{"protocol": 1}`. Response:
+
+```json
+{
+  "protocol": 1,
+  "name": "review-loop",
+  "sdk": {"name": "@bree/extension", "version": "0.1.0"},
+  "state_version": 1,
+  "actors": [
+    {
+      "type": "pull_request",
+      "subscriptions": [
+        {
+          "id": "opened",
+          "source": "github", "type": "pull_request", "actions": ["opened", "ready_for_review"],
+          "where": {"pull_request.draft": false},
+          "key": "pr:{repository.id}#{pull_request.number}",
+          "start": true,
+          "non_members": false
+        },
+        {
+          "id": "review",
+          "source": "github", "type": "pull_request_review", "actions": ["submitted"],
+          "key": "pr:{repository.id}#{pull_request.number}"
+        }
+      ]
+    }
+  ],
+  "schedules": [{"id": "weekly", "cron": "0 9 * * 1", "timezone": "America/Los_Angeles", "actor_type": "upkeep", "key": "upkeep"}],
+  "tools": [
+    {
+      "name": "report_fixup", "description": "...", "input_schema": {},
+      "scope": "provenance", "actor_type": "pull_request"
+    }
+  ],
+  "connectors": [
+    {
+      "name": "linear",
+      "secret": "linear-webhook",
+      "verify": {
+        "algorithm": "sha256", "encoding": "hex",
+        "header": "linear-signature", "prefix": "",
+        "signed": "{body}",              // or "{timestamp}.{body}"
+        "timestamp_header": null, "tolerance_s": 300
+      },
+      "delivery_id": {"header": "linear-delivery"},  // or {"path": "webhookId"}
+      "type": {"path": "type"}, "action": {"path": "action"},
+      "max_bytes": 1048576
+    }
+  ],
+  "hooks": [],
+  "permissions": {
+    "repositories": ["acme/api"],                  // or "all"
+    "github": {"pull_requests": "write", "checks": "read", "contents": "read", "issues": "write", "statuses": "read", "merge": "write"},
+    "tasks": {"start": true, "max_concurrent": 3},
+    "agents": {"run": true, "max_concurrent": 2, "per_day": 200},
+    "slack": {"post": ["C0123"], "dm": true, "listen": [], "route": []},
+    "people": {"lookup": true},
+    "secrets": [{"name": "linear-api", "hosts": ["api.linear.app"]}]
+  }
+}
+```
+
+### Conditions (`where`)
+- A key is a dotted path into the payload; a key starting with `$` is a path into the envelope (`$causation.principal.kind`, `$resources.repository.path`). `[]` in a path means "any element": `pull_request.labels[].name`.
+- A value is matched as:
+  - a scalar: equal;
+  - `{"in": [..]}`: equal to one of them;
+  - `{"prefix": "refs/heads/"}`: a string starting with it;
+  - `{"exists": true|false}`;
+  - `{"contains": x}`: an array containing x (or, with `[]`, any element equal to x);
+  - `{"not": <condition>}`.
+- All conditions must hold. Nothing else exists: finer filtering is the handler's job.
+- `$causation.extension: {"not": "$self"}` is the loop guard: not caused by this extension.
+
+### Keys
+- A key template interpolates `{path}` with the same path rules. A path through `[]` yields one key per element. A missing value yields no key, and the event isn't delivered for that subscription.
+- Keys are per extension and actor type. Prefer stable ids (`repository.id`) to names.
+
+## Deliveries: `POST /handle`
+
+```json
+{
+  "protocol": 1,
+  "api": "https://core.example/ext/v1",
+  "delivery": {
+    "id": "...", "attempt": 3, "token": "...", "deadline_ms": 60000,
+    "kind": "event",            // event | wait | timer | wait_expired | emitted | agent_run | installed
+    "subscription": "opened",   // for kind=event
+    "wait": null,               // the wait's name, for kind=wait or wait_expired
+    "timer": null,              // the timer's name, for kind=timer
+    "replay": false             // true when this delivery has journaled calls from an earlier attempt
+  },
+  "extension": {"id": "...", "name": "review-loop", "version": "sha256:..."},
+  "actor": {
+    "id": "...", "type": "pull_request", "key": "pr:123456#42", "keys": ["pr:123456#42"],
+    "new": false, "state": {}, "state_version": 1, "written_by": "sha256:..."
+  },
+  "event": { }                  // the event, as above; for timers, the synthetic timer.fired event
+}
+```
+
+Response:
+
+```json
+{
+  "state": {},                  // omitted or null: keep the current state
+  "state_version": 1,
+  "decline": false,             // for a new actor: don't create it
+  "waits": [
+    {"name": "ci", "source": "github", "type": "check_suite", "actions": ["completed"],
+     "match": {"check_suite.head_sha": "abc123"},   // at least one equality: the correlation
+     "where": {},
+     "deadline": "2026-12-13T09:00:00Z"}
+  ],
+  "cancel_waits": ["ci"],
+  "timers": [{"name": "nudge", "at": "2026-12-13T09:00:00Z"}],
+  "cancel_timers": ["nudge"],
+  "done": false
+}
+```
+
+- `kind` says why the actor is called: `event` (a subscription matched, `subscription` names it; schedule ticks too, as `schedule:<id>` with an event of source `schedule`), `wait` (the named wait matched), `wait_expired` and `timer` (event types `wait.expired` and `timer.fired`), `emitted` (another actor's `actors.emit`: event type `actor.emitted`, payload `from` and `payload`), `agent_run` (event type `agent_run.answered` with `run_id`, `name`, `answer`, or `agent_run.failed` with `error`).
+- A wait or timer with an existing name replaces it.
+- A wait is matched from the delivery's event onward (by `seq`), so an event that arrived during the handler is still caught.
+- When the actor's lease has moved on (the deadline passed and another attempt began), the result is discarded.
+
+## Tool calls: `POST /tool`
+
+```json
+{
+  "protocol": 1, "api": "...",
+  "call": {"id": "...", "token": "...", "deadline_ms": 30000},
+  "extension": {"id": "...", "name": "review-loop", "version": "..."},
+  "tool": "report_fixup",
+  "arguments": {},
+  "caller": {"agent_id": "...", "kind": "task", "task_id": "..."},
+  "actor": { }                  // as in /handle, when the tool is provenance-scoped
+}
+```
+
+Response: `{"result": "text or object", "state": {}}` or `{"error": "message"}`. A tool call isn't retried; its error goes to the agent.
+
+## Actions: `POST <api>/<action>`
+
+Headers: `authorization: Bearer <token>`, and for actions that change something, `bree-call-seq: <n>`: the call's position among the handler's effect calls, from 1.
+
+Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...", "message": "..."}}`. Codes: `denied` (not declared or granted), `invalid`, `not_found`, `conflict`, `stale` (the lease moved on; stop), `unknown_outcome` (an earlier attempt sent this and never heard back: read current state), `nondeterministic` (this call differs from the one journaled at this position), `limited` (a budget or rate limit; `retry_after` given), `failed` (the effect failed; `status` and `body` for HTTP).
+
+| Action | Effect | Arguments | Result |
+|---|---|---|---|
+| `github.request` | when not GET | `method`, `path` (`/repos/{owner}/{repo}/...`), `body`, `accept` | `status`, `headers`, `body` |
+| `http.request` | when not GET | `method`, `url`, `headers`, `body`, `secret` | `status`, `headers`, `body` |
+| `tasks.start` | yes | `repository`, `instructions`, `title`, `base`, `pull_request`, `environment`, `new`, `tools` (its provenance tools to offer) | `task` (`id`, `status`, `branch`, ...), or `queued` |
+| `tasks.message` | yes | `task_id`, `text` | |
+| `tasks.stop`, `tasks.cancel` | yes | `task_id` | |
+| `tasks.get` | no | `task_id` | `task` |
+| `agents.run` | yes | `name`, `instructions`, `context`, `model`, `tools`, `answer_schema`, `repository`, `ref`, `supersede` | `run_id` |
+| `slack.post` | yes | `channel` or `thread` (`channel`, `ts`), `text`, `buttons`: [{`id`, `label`, `style`, `intent`: {`action`, `arguments`}}], `own_thread` | `channel`, `ts` |
+| `slack.update` | yes | `channel`, `ts`, `text`, `buttons` | |
+| `slack.dm` | yes | `person` (handle) or `slack_user`, `text`, `buttons` | `channel`, `ts` |
+| `slack.handoff` | yes | `channel`, `ts`: a message that reached the extension | Bree's front agent takes the thread over from that message; the extension no longer owns it |
+| `people.lookup` | no | `github_login`, `slack_user` or `handle` | `person`: `handle`, `name`, `github_login`, `slack_user`, `member` |
+| `actors.emit` | yes | `type`, `key`, `payload`, `create` | |
+| `keys.claim` | yes | `key` | `claimed` or error `conflict` |
+| `keys.release` | yes | `key` | |
+| `activity.publish` | yes | `text`, `data` | |
+| `log` | no | `level`, `message`, `data` | |
+
+- `github.request` uses an installation token narrowed to the request's repository and the extension's GitHub permissions. Only `/repos/{owner}/{repo}/...` of granted, connected repositories. Writes are limited to pull requests (and their reviews, comments, reviewers), issues (comments, labels, assignees, reactions), check runs, statuses, and, with `merge: write`, `PUT .../pulls/{n}/merge`. GraphQL, git data, contents writes and repository administration are refused.
+- `people.lookup` answers `not_found` when no member matches.
+- GitHub permissions: `pull_requests`, `issues`, `checks`, `statuses` (`read` or `write`), `contents`, `actions`, `metadata` (`read`), `merge` (`write`: merging pull requests).
+- An effect with `as: "person"` is allowed only during a delivery for an interaction whose intent names this exact action and arguments.

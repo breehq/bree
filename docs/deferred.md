@@ -61,6 +61,17 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | **The router's Ed25519 client-certificate gap,** fixed upstream or bridged by a sidecar. | `dev/router-bridge` in dev. | bree-core `docs/first-slice.md`, [reference/substrate.md](reference/substrate.md) |
 | **Harness permissions.** Claude Code approves its own tool use in task sandboxes; decide whether the core should see these requests. | The sandbox and gateways are the boundary. | bree-core `docs/first-slice.md` |
 
+## Extensions
+
+| What | Why it waits | Details |
+|---|---|---|
+| **The hosted runtime:** building an extension on merge to the organization's extensions repository, running its workers on Substrate with no egress but the core, and requiring a human merge for upgrades that need no new permission. Workers registered by URL stand in, where an install allows them. | Before a customer installs an extension of their own. | [0030](decisions/0030-extensions.md) |
+| **Organization tools** from extensions, offered to any agent by policy. Only provenance-scoped tools exist. | With ADR 0018's tool policy. | [0030](decisions/0030-extensions.md), [0018](decisions/0018-mcp.md) |
+| **Synchronous decision hooks** (allow a tool call, choose a task's model). Slack routing is by grant instead. | A workflow that needs one. | [0030](decisions/0030-extensions.md) |
+| **Golden workflow tests in CI.** They need node and the extensions repository built; they're excluded from the default `mix test`. | When the extensions repository is published. | bree-core `test/golden/` |
+| **Queued task starts** at an extension's concurrency limit; today the start is refused with `retry_after`, and extensions retry on a timer. | When retrying proves awkward. | [0030](decisions/0030-extensions.md) |
+| **Partitioned event storage.** Raw events are pruned after 72 hours by a job. | When the events table's size or pruning cost shows. | [0030](decisions/0030-extensions.md) |
+
 ## Environments
 
 | What | Why it waits | Details |

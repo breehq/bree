@@ -427,6 +427,35 @@ human widens the intent or says no.
   actors a few times a second and reports each change with its exact duration,
   from Substrate's own timestamps.
 
+## Extensions: what the team programs
+
+Bree's core stays small; companies program their own workflow with code
+([ADR 0030](decisions/0030-extensions.md), wire contract in
+[extension-protocol.md](extension-protocol.md), acceptance tests in
+[golden-workflows.md](golden-workflows.md)).
+
+- **Events.** GitHub webhooks about connected repositories, tasks' lifecycle,
+  connectors' requests and routed Slack messages are recorded as events with
+  their raw payload and an envelope the core vouches for (resources,
+  causation), under a gap-free per-organization `seq`.
+- **Matching in the core.** Extensions describe their subscriptions from
+  code; the core compiles them to data and routes each organization's events
+  in order, one router at a time, to entity actors keyed by the extension's
+  key templates, and to the actors' waits.
+- **Actors are rows.** Each delivery leases its actor (attempt and token);
+  the worker's result applies only while the attempt is current. Effects
+  are journaled by delivery and position, so retries don't repeat them.
+  Failing deliveries park their actor until an owner acts.
+- **Workers** are sandboxed processes speaking the protocol over HTTP; the
+  TypeScript SDK (`@bree/extension`, the extensions repository) is first.
+  They act only through the core: tasks, short-lived agents for judgments
+  (`agents.run`, agents of kind `run`), GitHub with narrowed tokens, other
+  APIs with granted secrets, Slack.
+- **People stay in charge.** An owner approves exactly what a version may
+  do; clicks act for a person only as the button's intent declared; agents
+  author extensions through MCP (guide, event catalog, redacted samples) but
+  can't approve them.
+
 ## Configuration: what the team builds together
 
 An organization's Bree is made up of skills, instructions, MCP tool
