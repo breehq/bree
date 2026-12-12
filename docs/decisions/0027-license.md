@@ -1,6 +1,6 @@
 # 0027: Bree is licensed under PolyForm Shield
 
-**Status:** Accepted, 2026-12-03. The repositories went public under it on 2026-12-04. Future releases can be relicensed; what's already published keeps this license.
+**Status:** Superseded by 0031, 2026-12-12: Bree is Apache-2.0. Was accepted 2026-12-03; the repositories went public under it on 2026-12-04, and what was published then keeps this license.
 
 ## Context
 - Bree is meant to be run by the teams that use it, on their own clusters, and to replace hosted products that do the same job. Teams need to read, run and change its code to trust it.

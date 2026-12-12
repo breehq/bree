@@ -3,7 +3,7 @@
 **Status:** Proposed, 2026-12-06.
 
 ## Context
-- **An install is a company's own Bree.** Companies run Bree inside their organization ([ADR 0027](0027-license.md)). A Bree we host would be one more install, not a different product. So how Bree is deployed is a product question: what a company needs, what it runs, and what it keeps running.
+- **An install is a company's own Bree.** Companies run Bree inside their organization ([ADR 0031](0031-license-apache.md)). A Bree we host would be one more install, not a different product. So how Bree is deployed is a product question: what a company needs, what it runs, and what it keeps running.
 - **Bree already depends on Kubernetes.**
   - Agent Substrate is built on it: workers are pods, `WorkerPool` and `SandboxConfig` are custom resources, `atelet` is a DaemonSet that drives checkpoints on each node, and the sandbox runtime runs in privileged worker pods.
   - The builder creates its executors as pods through the Kubernetes API ([ADR 0023](0023-build-executor.md)).
