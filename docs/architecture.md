@@ -451,6 +451,11 @@ Bree's core stays small; companies program their own workflow with code
   They act only through the core: tasks, short-lived agents for judgments
   (`agents.run`, agents of kind `run`), GitHub with narrowed tokens, other
   APIs with granted secrets, Slack.
+- **Bree hosts them.** An organization's extensions repository is an
+  environment Bree builds; a merge to its default branch deploys. Each
+  version runs in a sandbox of its own, forked from the build, which the
+  core reaches only through its runner and which reaches only the core,
+  with its actor identity on every call.
 - **People stay in charge.** An owner approves exactly what a version may
   do; clicks act for a person only as the button's intent declared; agents
   author extensions through MCP (guide, event catalog, redacted samples) but
@@ -466,7 +471,9 @@ back.
 Open question: should a git repository that the organization owns be the
 source of truth for configuration, so that changes are reviewed as PRs
 (including ones Bree proposes), or should the core be the source of truth,
-with optional git sync?
+with optional git sync? Extensions already answer it for code: their
+repository is the source of truth, and a merge deploys
+([ADR 0030](decisions/0030-extensions.md)).
 
 ## Self-improvement
 
@@ -524,6 +531,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `breehq/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
 | `breehq/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 | `breehq/bree-infra` | `infra/` | How Bree is installed ([ADR 0029](decisions/0029-installs.md)): the release manifest, the Helm chart, the one-node appliance and, later, cloud modules |
+| `breehq/bree-extensions` | `extensions/` | The extensions SDK (`@bree/extension`, `@bree/github`), the reference extensions and the template for an organization's extensions repository ([ADR 0030](decisions/0030-extensions.md)) |
 
 Planned, created when their first code lands:
 

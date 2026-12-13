@@ -53,7 +53,7 @@ A person asks for a change. A project actor owns the request and its Slack threa
 
 **Golden tests** live in bree-core (`test/golden/`, tagged `golden`) and run in CI on two core nodes. Each runs a real core against a simulated world:
 
-- **The extension under test is real:** TypeScript built with the SDK, from the extensions repository's reference extensions, run as a local worker registered by URL. Workers are started by the test.
+- **The extension under test is real:** TypeScript built with the SDK, from the extensions repository's reference extensions, run as a local worker registered by URL. Workers are started by the test. The review loop also runs hosted: deployed from a build of the extensions repository and reached through its sandbox's runner, with `bree-extension host` as the worker and a stand-in for the egress gateway that signs its calls to the core with the sandbox's actor identity.
 - **Fake GitHub:** an HTTP server holding repositories, pull requests, reviews and check suites. It answers the API calls the core and extensions make, and sends signed webhooks to the core when its state changes, so a test says "CI passed on PR 42" and the extension hears it the way it would in production.
 - **Fake Linear and PagerDuty:** they send signed webhooks to connector endpoints and record the API calls they receive. Bree has no Linear support of its own, and doesn't need it: both are reached the way any company system would be.
 - **Slack** is the existing test Slack: messages in, posts and button clicks recorded and replayable.

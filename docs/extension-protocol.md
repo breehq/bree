@@ -5,8 +5,9 @@ The contract between the core and an extension's workers ([ADR 0030](decisions/0
 ## Transport
 
 - **The core calls the worker** at its base URL: `POST /describe`, `POST /handle`, `POST /tool`.
-- **The worker calls the core** at the `api` URL it's given, `POST <api>/<action>`, with `authorization: Bearer <token>` from the delivery or call it's working on.
-- **Signatures, core to worker:** every request carries `bree-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the worker's secret>`. A worker refuses a signature older than 5 minutes or one that doesn't verify. Hosted workers are reached only through Substrate's router, and also check it.
+- **The worker calls the core** at the `api` URL it's given, `POST <api>/<action>`, with `bree-token: <token>` from the delivery or call it's working on.
+- **Workers registered by URL** are signed, core to worker: every request carries `bree-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the worker's secret>`. A worker refuses a signature older than 5 minutes or one that doesn't verify.
+- **Hosted workers** (below) are reached only through their sandbox's runner (`/v1/proxy/<port>/<path>`), which verifies the core's token, so they check no signature and listen on localhost. Their calls to the core leave `Authorization` to the sandbox's egress gateway, which puts the sandbox's actor JWT there; the core refuses a call with a hosted version's token that doesn't come from one of that extension's workers.
 - Responses are `200` with JSON. Any other status, a timeout or malformed JSON is a failed attempt.
 
 ## Events
@@ -194,7 +195,7 @@ Response: `{"result": "text or object", "state": {}}` or `{"error": "message"}`.
 
 ## Actions: `POST <api>/<action>`
 
-Headers: `authorization: Bearer <token>`, and for actions that change something, `bree-call-seq: <n>`: the call's position among the handler's effect calls, from 1.
+Headers: `bree-token: <token>` (and, from a hosted worker, the `Authorization` its egress gateway sets), and for actions that change something, `bree-call-seq: <n>`: the call's position among the handler's effect calls, from 1.
 
 Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...", "message": "..."}}`. Codes: `denied` (not declared or granted), `invalid`, `not_found`, `conflict`, `stale` (the lease moved on; stop), `unknown_outcome` (an earlier attempt sent this and never heard back: read current state), `nondeterministic` (this call differs from the one journaled at this position), `limited` (a budget or rate limit; `retry_after` given), `failed` (the effect failed; `status` and `body` for HTTP).
 
@@ -227,3 +228,12 @@ Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...
 - `people.lookup` answers `not_found` when no member matches.
 - GitHub permissions: `pull_requests`, `issues`, `checks`, `statuses` (`read` or `write`), `contents`, `actions`, `metadata` (`read`), `merge` (`write`: merging pull requests).
 - An effect with `as: "person"` is allowed only during a delivery for an interaction whose intent names this exact action and arguments.
+
+## Hosted workers
+
+An organization's extensions repository is built by Bree ([ADR 0030](decisions/0030-extensions.md)) in an environment that defines a command service named `extension-worker` with a `port`. It serves the repository's extensions on localhost:
+
+- `GET /` answers `{"protocol": 1, "extensions": ["<name>", ...]}`;
+- `POST /<name>/describe`, `/<name>/handle` and `/<name>/tool` are the calls above, for one extension.
+
+The core starts it with `BREE_EXTENSION=<name>` in each extension's own sandbox, where it must load that extension alone, and without it in a throwaway sandbox with no network, to list and describe them. `bree-extension host` implements this.

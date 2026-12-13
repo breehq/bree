@@ -47,3 +47,8 @@ repos:
     repo: breehq/bree-extensions
     path: extensions
     description: Extensions SDK (@bree/extension, @bree/github), reference extensions and the extensions-repository template (TypeScript)
+
+  - name: site
+    repo: breehq/bree-site
+    path: site
+    description: The bree.bot website and public docs (Astro and Starlight, on a Cloudflare Worker)

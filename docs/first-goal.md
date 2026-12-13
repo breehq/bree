@@ -2,6 +2,8 @@
 
 Prove the platform bet before the core exists. A script stands in for the core.
 
+**Status:** done. The results are in [spike 0002](spikes/0002-runner-on-substrate.md) (the path, both harnesses, no credential in the sandbox), [0003](spikes/0003-resume-vs-size.md) (resume time and snapshot size) and [0004](spikes/0004-real-turns.md) (real model turns). The core has since replaced the script.
+
 ## The scenario
 
 For **both** Claude Code and Codex, on the local dev cluster (`bin/dev up`):

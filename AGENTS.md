@@ -23,6 +23,10 @@ into a gitignored directory here:
   identity, intent, sessions, policy, gateways, API, MCP and the web UI
 - `runner/` → `breehq/bree-runner`: the process inside each agent session
   that drives Claude Code or Codex over ACP
+- `substrate/` → `breehq/bree-substrate`: Agent Substrate on Kubernetes,
+  worker pools, sandbox network policy and the sandbox images
+- `egress/` → `breehq/bree-egress`: the credential provider for Substrate's
+  egress gateway, and the git gateway (ADR 0017)
 - `cli/` → `breehq/bree-cli`: the Go CLI, Bree's first human interface
   (ADR 0010)
 - `builder/` → `breehq/bree-builder`: builds environments from `.bree/`

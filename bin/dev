@@ -43,6 +43,8 @@ cluster_exists() { (cd "$SRC" && hack/kind.sh get clusters 2>/dev/null) | grep -
 # The builder names the agent layer by digest, so a running builder is redeployed with the new one.
 sandbox() {
   say "sandbox image and agent layer"
+  local creds="$ROOT/.dev/registry/password"
+  if [ -s "$creds" ]; then export REGISTRY_USER=bree REGISTRY_PASSWORD="$(cat "$creds")"; fi
   KUBE_CONTEXT="$CONTEXT" "$(repo_dir substrate)/bin/dev-deploy"
   if k -n bree-system get statefulset/bree-builder >/dev/null 2>&1; then builder; fi
 }
