@@ -66,7 +66,7 @@ Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.
 | What | Why it waits | Details |
 |---|---|---|
 | **Worker pools.** A hosted version runs in one worker, which handles its deliveries concurrently (ten leases per extension at most). A pool scaled with the queue, and workers spread across Substrate workers, wait. | When one worker's queue or latency shows. | [0030](decisions/0030-extensions.md) |
-| **Publishing the SDK.** An organization's extensions repository installs `@bree/extension` from npm, which needs it published. | Before a customer builds an extensions repository. | [0030](decisions/0030-extensions.md) |
+| **Publishing the SDK.** An organization's extensions repository installs `@breehq/extension` from npm, which needs it published. | Before a customer builds an extensions repository. | [0030](decisions/0030-extensions.md) |
 | **Organization tools** from extensions, offered to any agent by policy. Only provenance-scoped tools exist. | With ADR 0018's tool policy. | [0030](decisions/0030-extensions.md), [0018](decisions/0018-mcp.md) |
 | **Synchronous decision hooks** (allow a tool call, choose a task's model). Slack routing is by grant instead. | A workflow that needs one. | [0030](decisions/0030-extensions.md) |
 | **Golden workflow tests in CI.** They need node and the extensions repository built; they're excluded from the default `mix test`. | When the extensions repository is published. | bree-core `test/golden/` |

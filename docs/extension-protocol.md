@@ -56,7 +56,7 @@ Request: `{"protocol": 1}`. Response:
 {
   "protocol": 1,
   "name": "review-loop",
-  "sdk": {"name": "@bree/extension", "version": "0.1.0"},
+  "sdk": {"name": "@breehq/extension", "version": "0.1.0"},
   "state_version": 1,
   "actors": [
     {

@@ -23,7 +23,7 @@
 - New opinionated behavior starts as a reference extension, not core code. Slack stays in the core; who *answers* a Slack channel can be an extension's, by an owner's grant (below). Systems people don't talk to Bree through (Linear, PagerDuty, a deploy pipeline) are reached by extensions' connectors, not providers.
 
 ### Events
-- **Raw, not interpreted.** An event's `payload` is what the source sent: a GitHub webhook's body, a connector's body. Domain meaning (what a "pull request" is) belongs to libraries such as `@bree/github`, which companies can fork.
+- **Raw, not interpreted.** An event's `payload` is what the source sent: a GitHub webhook's body, a connector's body. Domain meaning (what a "pull request" is) belongs to libraries such as `@breehq/github`, which companies can fork.
 - **The core adds an envelope it vouches for** (protocol, *Events*):
   - `id`, a gap-free per-organization `seq`, `source`, `type` and `action` (GitHub's `pull_request` / `opened`), the source's delivery id, `received_at`;
   - **resources**: what the event concerns, extracted by the core through the provider (the connected repository, the Slack channel), used for visibility and grants;
@@ -97,7 +97,7 @@
 - **A merge to the default branch deploys** (subject to the approval rules above). A push records the head and who pushed it; a member counts only when GitHub names a person who is one, not a bot, an extension's commit or an outsider. Once a build of the head is ready, Bree lists and describes the extensions in a throwaway sandbox of the build with no egress, and records a version of each that changed, identified by the build's digest and its manifest. An extension the head no longer has is paused.
 - **Workers run on Substrate,** one sandbox per version, forked from the build and serving that extension alone, so no extension's code runs beside another's delivery tokens. Its egress policy allows the core and nothing else. The core reaches it only through its runner (`/v1/proxy`), so it listens on localhost and holds no secret. Its calls reach the core through Substrate's egress gateway, which injects the sandbox's actor JWT; a call with a hosted version's token must come from one of that extension's workers. A version goes live once its worker is ready and describes itself as it did at deploy. Idle workers are suspended and a request resumes them; workers of versions no longer live are retired, then deleted. One worker per version handles its deliveries concurrently; a pool scaled with the queue waits for a measured need.
 - **Workers registered by URL,** for development and tests, are allowed only when the operator enables them, only by an owner, and are signed both ways.
-- **The protocol is language agnostic:** HTTP and JSON, versioned. The TypeScript SDK (`@bree/extension`) comes first.
+- **The protocol is language agnostic:** HTTP and JSON, versioned. The TypeScript SDK (`@breehq/extension`) comes first.
 
 ### Agents build extensions
 - **Discoverable from inside Bree.** Platform MCP tools let an agent read the extension documentation for the running version, list the event types the organization receives with their shapes, fetch redacted samples of recent events it may see, list installed extensions and what they subscribe to, and read an extension's deliveries, parked actors and logs.

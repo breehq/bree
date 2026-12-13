@@ -447,7 +447,7 @@ Bree's core stays small; companies program their own workflow with code
   are journaled by delivery and position, so retries don't repeat them.
   Failing deliveries park their actor until an owner acts.
 - **Workers** are sandboxed processes speaking the protocol over HTTP; the
-  TypeScript SDK (`@bree/extension`, the extensions repository) is first.
+  TypeScript SDK (`@breehq/extension`, the extensions repository) is first.
   They act only through the core: tasks, short-lived agents for judgments
   (`agents.run`, agents of kind `run`), GitHub with narrowed tokens, other
   APIs with granted secrets, Slack.
@@ -531,7 +531,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `breehq/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
 | `breehq/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 | `breehq/bree-infra` | `infra/` | How Bree is installed ([ADR 0029](decisions/0029-installs.md)): the release manifest, the Helm chart, the one-node appliance and, later, cloud modules |
-| `breehq/bree-extensions` | `extensions/` | The extensions SDK (`@bree/extension`, `@bree/github`), the reference extensions and the template for an organization's extensions repository ([ADR 0030](decisions/0030-extensions.md)) |
+| `breehq/bree-extensions` | `extensions/` | The extensions SDK (`@breehq/extension`, `@breehq/github`), the reference extensions and the template for an organization's extensions repository ([ADR 0030](decisions/0030-extensions.md)) |
 
 Planned, created when their first code lands:
 

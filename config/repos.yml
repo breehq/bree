@@ -46,7 +46,7 @@ repos:
   - name: extensions
     repo: breehq/bree-extensions
     path: extensions
-    description: Extensions SDK (@bree/extension, @bree/github), reference extensions and the extensions-repository template (TypeScript)
+    description: Extensions SDK (@breehq/extension, @breehq/github), reference extensions and the extensions-repository template (TypeScript)
 
   - name: site
     repo: breehq/bree-site
