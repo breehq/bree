@@ -14,7 +14,10 @@ while IFS=$'\t' read -r name repo path ref optional; do
     warn "$path: no origin remote, left alone"
     continue
   fi
-  git -C "$dir" fetch --quiet --prune
+  if ! git -C "$dir" fetch --quiet --prune 2>/dev/null; then
+    warn "$path: fetch failed (no access?), left alone"
+    continue
+  fi
   branch="$(git -C "$dir" rev-parse --abbrev-ref HEAD)"
   main="$(default_branch "$dir")"
   before="$(git -C "$dir" rev-parse --short HEAD)"
