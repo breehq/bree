@@ -10,17 +10,25 @@ while IFS=$'\t' read -r name repo path ref optional; do
     warn "$path: not cloned (run bin/bootstrap)"
     continue
   fi
+  if ! git -C "$dir" remote get-url origin >/dev/null 2>&1; then
+    warn "$path: no origin remote, left alone"
+    continue
+  fi
   git -C "$dir" fetch --quiet --prune
   branch="$(git -C "$dir" rev-parse --abbrev-ref HEAD)"
   main="$(default_branch "$dir")"
   before="$(git -C "$dir" rev-parse --short HEAD)"
-  if is_dirty "$dir"; then
+  if ! git -C "$dir" rev-parse --verify --quiet "origin/$main" >/dev/null; then
+    warn "$path: origin has no $main yet, left alone"
+  elif is_dirty "$dir"; then
     warn "$path: dirty, left alone ($branch@$before)"
   elif [ "$branch" != "$main" ]; then
     warn "$path: on $branch, left alone"
   elif git -C "$dir" merge --ff-only --quiet "origin/$main" 2>/dev/null; then
     after="$(git -C "$dir" rev-parse --short HEAD)"
     if [ "$before" = "$after" ]; then say "$path: current ($after)"; else say "$path: $before → $after"; fi
+  elif git -C "$dir" merge-base --is-ancestor "origin/$main" HEAD; then
+    warn "$path: $(git -C "$dir" rev-list --count "origin/$main..HEAD") commits not pushed ($before)"
   else
     warn "$path: $main has diverged from origin/$main, left alone"
   fi

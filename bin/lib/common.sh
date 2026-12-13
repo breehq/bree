@@ -45,7 +45,9 @@ is_dirty() {
 }
 
 default_branch() {
-  git -C "$1" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||' || echo main
+  local ref
+  ref="$(git -C "$1" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)" || ref=origin/main
+  echo "${ref#origin/}"
 }
 
 # The checkout directory of a manifest repo, by name.
