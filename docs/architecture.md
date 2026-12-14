@@ -485,9 +485,7 @@ human widens the intent or says no.
   route), and procedures. `bree_help` answers an agent's question from it,
   marking each entry available now, needing setup (with the owner's command),
   for another kind of agent, or done by people; `GET /api/v0/catalog` and
-  `bree help --json` serve the same catalog. Procedures are also served as
-  skills over MCP, which harnesses don't load from the core until it speaks
-  MCP 2026-07-28. The session prompt tells
+  `bree help --json` serve the same catalog. The session prompt tells
   agents to ask `bree_help` before they say no. The core's MCP server sends
   instructions saying what the tools cover, and marks a few tools to load
   upfront, so harnesses that defer MCP tools find the rest by searching.
