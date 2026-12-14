@@ -44,9 +44,21 @@ branches and pull requests are modeled.
 
 | What | Why it waits | Details |
 |---|---|---|
-| **Other MCP servers, through the core's proxy,** offered to front agents, task agents or both, with credentials injected by the core. | The first server a team wants. | [0018](decisions/0018-mcp.md) |
+| **Pushing tool list changes to agents** (`notifications/tools/list_changed`). The tool gateway answers each request on its own, with no stream to push on; agents see a server's new tools when their harness lists tools again. | A harness that keeps a long session and misses tools, or the gateway gaining a stream. | [0018](decisions/0018-mcp.md) |
+| **Client ID metadata documents** for registering Bree at an MCP server's authorization server, which 2026-07-28 prefers to dynamic registration. Bree registers dynamically or takes a client id an owner gives. | An authorization server that supports only metadata documents. | [0018](decisions/0018-mcp.md) |
+| **Constraints on tool arguments and rate limits** in the tool policy. Rules decide by tool and context. | When a team needs a tool allowed only for some arguments, or limited. | [0018](decisions/0018-mcp.md) |
+| **MCP servers per repository,** offered only to agents working there. A rule limited to repositories does it today. | When rules for that get unwieldy. | [0018](decisions/0018-mcp.md) |
+| **Knowing a person-authorized server's tools before anyone links.** Its tools are listed once someone has linked and listed them. | When it confuses people. | [0018](decisions/0018-mcp.md) |
+| **A proxy of its own for MCP calls,** out of the core's request path. A call waiting for approval holds a request to the core open for up to its timeout. | Volume, streaming results, or long waits that strain the core. | [0018](decisions/0018-mcp.md) |
 | **A user-facing MCP server** offering the task functions (start, list, steer, stop, follow) to people's own agents, authenticated as the person. The CLI does this until then. | After the CLI flow has been used for a while. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
-| **Organizations' tool policy:** allowing or denying tools by agent kind, environment, repository or role, and approval in the conversation before a call. `Bree.Tools.Policy` allows everything until then. | With the proxy. | [0018](decisions/0018-mcp.md) |
+
+## Approvals
+
+| What | Why it waits | Details |
+|---|---|---|
+| **Approval in the conversation** where the work was asked for (the Slack thread, the GitHub or Linear conversation), not only in direct messages. | When a team asks, or with GitHub and Linear surfaces. | [0035](decisions/0035-approvals.md) |
+| **A web page per Bree session** listing and deciding its pending approvals, linked from GitHub and Linear conversations. Approvals carry their task and conversation for it. | With GitHub and Linear conversations. | [0035](decisions/0035-approvals.md) |
+| **Per-organization expiry and limits** for approvals. Tool calls take their rule's timeout; network requests' limits are install config. | When a team asks. | [0035](decisions/0035-approvals.md) |
 
 ## Network access
 
@@ -56,7 +68,7 @@ branches and pull requests are modeled.
 | **Private addresses refused by address.** Bree refuses names under private suffixes, but the egress gateway dials whatever a name resolves to, so `*`, a broad wildcard or a name pointing at a private address reaches the gateway's network. Installs restrict that network with a NetworkPolicy until Substrate's policy can deny address ranges. | Substrate support for address ranges, or a first install that allows `*`. | [0033](decisions/0033-network-access.md) |
 | **Protocols beyond HTTP and TLS.** Substrate supports TLS passthrough and nothing else beyond HTTP. A rule's mode is where another protocol would go. | Substrate support, and a team that needs one. | [0033](decisions/0033-network-access.md) |
 | **Building again after the ceiling widens.** A build refused for its requests fails; an owner builds it again (`bree git repos build`) or the next push does. | When it's a nuisance. | [0033](decisions/0033-network-access.md) |
-| **Per-organization limits on requests** (expiry, pending and hourly limits are install config) and **approval in the conversation** where the work was asked for, not only in DMs. | When a team asks. | [0033](decisions/0033-network-access.md) |
+| **Per-organization limits on requests** (expiry, pending and hourly limits are install config). | When a team asks. | [0033](decisions/0033-network-access.md) |
 
 ## Before other organizations build on Bree
 

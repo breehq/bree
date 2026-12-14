@@ -306,8 +306,11 @@ Destinations:
    a tool, it should be one. The gateway authenticates the caller with an
    **actor JWT**, a token that Substrate mints for the specific sandbox and the
    egress gateway injects. So the core knows which session is calling, and
-   the sandbox holds no secret. It serves Bree's own tools and, later, other MCP
-   servers' tools through a proxy, all under one policy and audit
+   the sandbox holds no secret. It serves Bree's own tools, extensions' tools,
+   and the tools of MCP servers the organization registered, through a proxy
+   that adds each server's credential (an organization secret, or the OAuth
+   authorization of the person the agent acts for) and marks every result as
+   untrusted data. All of them pass one policy and one audit
    ([ADR 0018](decisions/0018-mcp.md)).
 2. **Git:** through Bree's git gateway, `bree-gitgw` ([ADR 0017](decisions/0017-git-providers.md)).
    A workspace's `origin` is the gateway, which asks the core per request and
@@ -351,6 +354,27 @@ it out of running sandboxes. Every change is written into running sandboxes'
 policies, audited and shown on the activity feed. `bree network effective
 <task>` shows each rule of a sandbox and why it applies: Substrate answers a
 name no rule allows with `NXDOMAIN`, and nothing logs it.
+
+**Tool calls are decided by the organization's tool policy**
+(`Bree.Tools.Policy`, [ADR 0018](decisions/0018-mcp.md)), for every tool
+alike. Rules name tools (exact, `<server>__*` or `*`) and conditions on the
+call's context (agent kind, repository, environment, the role of the person
+the agent acts for, whether an extension started it, and the surface its work
+came from), and say `allow`, `deny` or `ask`. The most specific rule wins (the
+tool pattern first, then the number of conditions); on a tie `deny` beats
+`ask` beats `allow`. When no rule applies, a server's switch or the
+organization's decides: `all` (the default), `none` or `listed`. A denied tool
+isn't listed. An `ask` call waits, up to its rule's timeout (ten minutes by
+default), for the person the agent acts for (or owners) to approve it once or
+for the session; no answer declines it.
+
+**Approvals are one mechanism** ([ADR 0035](decisions/0035-approvals.md)):
+tool-call asks, network requests and extension versions are approvals with
+the same record (what's asked, the context, who may decide, the expiry, and
+the task and conversation they belong to), the same Slack prompt and message
+edits, the same API (`/approvals`) and CLI (`bree approvals`), and the same
+expiry sweep. Each kind decides who may choose which option and what deciding
+does.
 
 Model API traffic follows the same path. The harness holds a placeholder,
 and the egress gateway injects the organization's API key, so the key never
