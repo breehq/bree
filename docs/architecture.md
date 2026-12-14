@@ -421,7 +421,10 @@ human widens the intent or says no.
 - **Owners can watch an organization's activity live** (`GET /api/v0/activity`,
   `bree activity`, and the page at `/activity?org=<organization>`): Slack
   messages and replies, runs and tool calls, tasks, build steps, the git
-  gateway's decisions, and each sandbox waking and freezing on Substrate. Events
+  gateway's decisions, each sandbox waking and freezing on Substrate, and
+  extensions: events routed to actors, deliveries with their calls, waits,
+  timers and retries, parked actors, and versions waiting, approved and live.
+  An Extensions view shows each actor's state and each delivery's calls. Events
   are published where they happen and reach every node. Substrate has no change
   feed, so while someone follows, the node they're on lists the organization's
   actors a few times a second and reports each change with its exact duration,
