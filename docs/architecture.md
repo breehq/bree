@@ -270,7 +270,10 @@ The core then makes the image a template, with a container beside the
 workspace for each image service, runs the warm stage in a sandbox (services
 started and ready, warm script run), and suspends and tags it. Workspaces
 fork from that tag, so they start with their services running and their data
-seeded.
+seeded. Before any of it, the core checks that the image has `git` on its
+`PATH` outside the agent layer, which ships none: tasks check out their
+repository with it. A build with no warm stage boots one sandbox for the
+check and deletes it.
 
 **Secrets in builds** ([ADR 0025](decisions/0025-build-secrets.md)). An
 organization's secrets carry grants: added at egress for named hosts, for
