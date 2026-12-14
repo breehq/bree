@@ -256,12 +256,16 @@ owner can keep its executors warm longer (`bree environments settings`). An
 executor's extracted layers live on a PersistentVolumeClaim that outlives
 it, so the next executor of that organization and size starts warm on the
 same node. The install's operator sets quotas per organization: executors
-at once and registry storage. An
+at once and registry storage. The builder alone holds the install's registry
+identity, and gives each executor a registry credential before the executor
+takes work, renewing it before it expires. With Amazon ECR the credential
+reaches only the organization's repositories; with a Docker login it is the
+install's own login. An
 executor (`bree-executor`) runs each step as a runc container on an overlay
 of its layers, with its own network namespace, its services beside it, and a
 local cache of extracted layers; it captures what the step changed, and each
-service's data, as layers. Executors run as privileged pods today; the design
-allows a VM per organization later. The builder then assembles the
+service's data, as layers. Executors run as privileged pods today, on the nodes the operator places
+them on; the design allows a VM per organization later. The builder then assembles the
 environment's image, and each data-keeping service's image, from layers
 already in the registry, and reports the environment's runtime. Image
 services' images are copied into the registry
