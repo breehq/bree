@@ -1,6 +1,6 @@
 # 0013: Bree discovers what it can do, as it needs it
 
-**Status:** Accepted, 2026-11-26. Amended 2026-12-14: the catalog, `bree_help` and harness tool search, as built; skills over MCP removed.
+**Status:** Accepted, 2026-11-26. Amended 2026-12-14: the catalog, `bree_help` and harness tool search, as built; skills over MCP removed. Amended 2026-12-15: the instructions and the catalog name the organization's MCP servers.
 
 ## Context
 - Two failures pull in opposite directions:
@@ -18,6 +18,7 @@
    - **Tools give their own entries.** `Bree.Tools.Tool.catalog/0` is a required callback: the section, when to use it, keywords, what it needs (`Bree.Catalog.Requirement`: a Slack workspace, a git connection, a repository, network requests turned on), whether it loads upfront, and the CLI commands and API routes people use for the same thing. What it does is its description, so the two can't drift. A requirement gates the tool: it's offered only once the requirement is met, so the tool list and the catalog never disagree.
    - **What people do through the CLI and the API** that no tool does is a short hand-written list (`Bree.Catalog.Capabilities`). A test fails when an API route appears in no entry, or an entry names a route that doesn't exist. Another fails when a tool module isn't registered.
    - **Procedures** (below) are entries too, with their steps.
+   - **The organization's MCP servers** (ADR 0018) are entries too, one per server, made when they're read (`Bree.Catalog.entries_for/1`): what it's for is the owner's description, and its name and its tools' names are keywords, so "can you do this in Linear?" finds it. Its status is the caller's: available, with its tools' names; needs setup when it acts as each person and the person the agent works for hasn't linked (`bree mcp link <server>`); not available when the tool policy denies all its tools or nobody is directing the agent's work; or for another kind of agent.
    - It is the source for `GET /api/v0/catalog`, `bree help --json [question]` (and `bree help "<question>"` for people), and `bree_help`.
 4. **`bree_help` answers questions from the catalog.** Every kind of agent has it. It takes a question ("can I open a pull request?", "how do I watch a task?") and returns only the matching entries, each marked for the caller: **available** now; **needs setup**, with what's missing and the command an owner runs; **for another kind of agent**, with how to get it done (a front agent starts a task; a task agent says so in its summary); or **done by people**, with the `bree` command. Search is exact names first, then a section's name returns the section, then keywords with light stemming over titles, descriptions and each entry's keywords. No embeddings and no model in the core (rule 1). A question that matches nothing gets the index of sections.
 5. **Procedures are written as skills.** Multi-step know-how lives in the core, one directory each under `priv/skills/<name>/` (`SKILL.md` and supporting files): writing an extension (its reference is the extension guide), changing an environment definition, requesting network access. Agents get them through `bree_help`, as `procedure` entries with their steps. A supporting file an agent needs has a tool of its own, such as `extension_guide`.
@@ -28,6 +29,7 @@
 ### Harness tool search
 We rely on the harnesses' own deferred MCP tool loading; we don't build dynamic tool calling of our own. The core helps it find the right tools:
 - **Server instructions.** `initialize` returns `instructions` generated from the catalog: the sections the caller's tools cover, the words to search with, and to ask `bree_help` before saying no.
+- **The instructions name the MCP servers the caller gets tools from**, one line each: `- <server>: <description>`, or its tool prefix when it has no description. A server is named only when at least one of its tools is in the caller's list, so its kinds and the tool policy apply. Proxied tools load by search like the rest, and an agent can't search for a server it doesn't know about. The description is the owner's, set with `bree mcp add --description`; text a server sends about itself (its `instructions` or `serverInfo`) is third-party input and never reaches Bree's instructions. The list stops at 20 servers or 1,600 characters, whichever comes first, and says how many more there are, so the instructions stay well under Claude Code's 4,096-character cut; a test holds them under it with 25 servers.
 - **A few tools load upfront**, marked in `tools/list` with `"_meta": {"anthropic/alwaysLoad": true}` from their catalog entry:
   - `bree_help`, so checking before saying no costs no search;
   - `whoami`;

@@ -487,8 +487,11 @@ human widens the intent or says no.
   for another kind of agent, or done by people; `GET /api/v0/catalog` and
   `bree help --json` serve the same catalog. The session prompt tells
   agents to ask `bree_help` before they say no. The core's MCP server sends
-  instructions saying what the tools cover, and marks a few tools to load
-  upfront, so harnesses that defer MCP tools find the rest by searching.
+  instructions saying what the tools cover and which of the organization's
+  MCP servers the agent gets tools from, each with its owner's description,
+  and marks a few tools to load upfront, so harnesses that defer MCP tools
+  find the rest by searching. The catalog has an entry per MCP server too,
+  so `bree_help` can say whether the agent can use it and what's missing.
   Planned: one-line hints the core adds to a turn when a message makes
   something relevant, and discovery evals.
 - **Owners can watch an organization's activity live** (`GET /api/v0/activity`,
