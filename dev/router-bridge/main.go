@@ -4,7 +4,7 @@
 // algorithms, while Substrate's pod-identity CA signs with Ed25519. Go's TLS client sends
 // the certificate anyway; Erlang/OTP's refuses to. This bridge lets a dev core reach
 // runners until that's fixed upstream. It listens on loopback only: anything that can
-// reach it can reach every actor.
+// reach it can reach every sandbox.
 package main
 
 import (

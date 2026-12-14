@@ -46,10 +46,10 @@ in [decisions/](decisions/).
 
 ```
  Slack ─┐                                    ┌──────────── Agent Substrate (k8s) ─────────────┐
- GitHub ┼─▶ Ingress ─▶ Core (Phoenix) ──HTTP/WS─┼─▶ router ─▶ Actor: Runner ─ACP─▶ Harness       │
- Linear ┘              │ identity, intent,      │   (wakes a      (one per        (Claude Code   │
-                       │ routing, sessions,     │    suspended    session)         or Codex)     │
- CLI ─▶ API ───────────┤ policy, approvals,     │    actor)                          │           │
+ GitHub ┼─▶ Ingress ─▶ Core (Phoenix) ──HTTP/WS─┼─▶ router ─▶ Sandbox: Runner ─ACP─▶ Harness     │
+ Linear ┘              │ identity, intent,      │   (wakes a      (one per          (Claude Code │
+                       │ routing, sessions,     │    suspended    session)           or Codex)   │
+ CLI ─▶ API ───────────┤ policy, approvals,     │    sandbox)                        │           │
  MCP ──────────────────┤ audit                  │                                    │ all TCP   │
  Web UI (later) ───────┘  │  ▲   ▲              │                                    ▼           │
                           │  │   └── MCP ───────┼── tool calls ── Substrate egress gateway       │
@@ -113,14 +113,14 @@ component that holds credentials.
 
 Agent sessions run on [Agent Substrate](https://github.com/agent-substrate/substrate)
 (pinned to v1.0.0). Details on how we integrate, checked against its source, are in
-[reference/substrate.md](reference/substrate.md). It multiplexes many sandboxes, called *actors*, over a
-pool of warm worker pods. Actors are isolated with gVisor by default, or in
-microVMs where KVM is available. A suspended actor is checkpointed to object
+[reference/substrate.md](reference/substrate.md). It multiplexes many sandboxes (Substrate calls them *actors*) over a
+pool of warm worker pods. Sandboxes are isolated with gVisor by default, or in
+microVMs where KVM is available. A suspended sandbox is checkpointed to object
 storage and resumes onto any free worker.
 
 **Agents ([ADR 0008](decisions/0008-front-agents-and-task-agents.md)):** a
 **front agent** talks to the people in a conversation and delegates through the
-core. A **task agent** does one task in its **workspace**: the actor holding the
+core. A **task agent** does one task in its **workspace**: the sandbox holding the
 repository and the application environment. Every task works in one of the
 organization's repositories, from a branch or pull request, and continuing work
 goes to the task that already has its context
@@ -150,13 +150,13 @@ The new sandbox fetches history from origin; only the agent's own work streams
 from the old runner to the new one, through the core.
 The core decides nothing about when to move: the agent does.
 
-**Mapping:** each agent session is one **actor**. Its image and resource class
+**Mapping:** each agent session is one **sandbox**. Its image and resource class
 come from an **ActorTemplate**, which `bree-substrate` defines. An
 **atespace** is Substrate's tenancy and policy boundary, and the plan is one
 per organization. Whether that holds at large numbers of organizations is an
 open question. The core is the only client of Substrate's control plane: its
 session orchestrator calls `ateapi` over gRPC to create, resume, suspend and
-delete actors.
+delete sandboxes.
 
 What the platform gives us, and what it means for the design:
 
@@ -168,14 +168,14 @@ What the platform gives us, and what it means for the design:
 - **Tasks expire, and their sandboxes go with them.** A task ends by itself a
   day after its pull request is merged or closed, or after 14 days without
   activity; both periods are organization settings. It never expires while
-  it works. The core then deletes its actor and snapshots, and keeps its
+  it works. The core then deletes its sandbox and snapshots, and keeps its
   record and history, so it can be read but not continued: a message to it
   is answered with how to start a new task on its branch. Cancelled tasks'
   sandboxes are deleted too. A sweep job finds what's due, and each deletion
   holds the agent's claim, so it happens once across nodes
   ([ADR 0032](decisions/0032-task-expiry.md)).
-- **A request resumes a suspended actor.** Traffic sent through Substrate's
-  router wakes a suspended actor and is delivered once it is running. So the
+- **A request resumes a suspended sandbox.** Traffic sent through Substrate's
+  router wakes a suspended sandbox and is delivered once it is running. So the
   core doesn't need to resume a session before sending it a message.
 - **Resume fidelity.** By default a snapshot includes memory: the process
   tree, RAM and the file system. A resume can land on a different worker. A
@@ -189,16 +189,16 @@ What the platform gives us, and what it means for the design:
   gone. The core keeps the transcript of record, which means a lost snapshot
   costs warm state, not the conversation.
 - **Snapshots hold everything in memory**, including the conversation, and
-  Substrate doesn't encrypt them per actor. An editor of an atespace can
-  clone any actor in it. So nothing secret lives in a sandbox (ADR 0003), and
+  Substrate doesn't encrypt them per sandbox. An editor of an atespace can
+  clone any sandbox in it. So nothing secret lives in a sandbox (ADR 0003), and
   atespace access belongs to the core alone.
 - **Workers are privileged** (root, `SYS_ADMIN`, `NET_ADMIN`) and need trusted
   nodes. Isolation comes from the sandbox (gVisor or a microVM) inside the
   worker. Substrate nodes run nothing else.
-- **Networking.** All TCP leaving an actor is redirected to the egress
+- **Networking.** All TCP leaving a sandbox is redirected to the egress
   gateway. Other protocols are dropped, and DNS only resolves names that the
   policy allows. Outbound WebSocket and raw TCP are blocked.
-- **Application environments live in workspaces.** A front agent's actor has
+- **Application environments live in workspaces.** A front agent's sandbox has
   no application environment. A task agent's workspace starts with a shell, the
   repository and the harness. It starts databases, services or the app only
   when the work needs them, and that request goes through policy like any
@@ -206,12 +206,12 @@ What the platform gives us, and what it means for the design:
 
 ### Runner (`bree-runner`)
 
-A small server inside each actor, and the actor's entry point. It:
+A small server inside each sandbox, and the sandbox's entry point. It:
 
 - **listens** for the core's HTTP and WebSocket requests, which arrive
   through Substrate's router. The runner never dials the core: the egress
   gateway blocks outbound WebSocket, and inbound traffic is what wakes a
-  suspended actor. The router only admits callers it has been told to trust,
+  suspended sandbox. The router only admits callers it has been told to trust,
   and the runner also checks a session token that the core presents;
 - bridges ACP v2 between the core and the harness: it starts the chosen
   harness through its ACP adapter and owns the ACP session's lifecycle,
@@ -294,9 +294,9 @@ Harness hooks can add guidance, but enforcement belongs to the gateways.
 ### Gateways: how Bree touches the world
 
 Every byte leaving a session goes through **Substrate's egress gateway**
-(Envoy or agentgateway), configured by a per-actor `EgressPolicy`. The policy
+(Envoy or agentgateway), configured by a per-sandbox `EgressPolicy`. The policy
 denies everything by default. Hosts are allowed by name. For HTTPS hosts
-that need credentials, the gateway terminates TLS (the actor trusts the
+that need credentials, the gateway terminates TLS (the sandbox trusts the
 gateway's CA) and **replaces a placeholder header** with the real credential.
 
 Destinations:
@@ -304,7 +304,7 @@ Destinations:
 1. **The core's tool gateway (MCP).** This is the preferred path because it
    is structured, which allows fine-grained policy. When a capability can be
    a tool, it should be one. The gateway authenticates the caller with an
-   **actor JWT**, a token that Substrate mints for the specific actor and the
+   **actor JWT**, a token that Substrate mints for the specific sandbox and the
    egress gateway injects. So the core knows which session is calling, and
    the sandbox holds no secret. It serves Bree's own tools and, later, other MCP
    servers' tools through a proxy, all under one policy and audit
@@ -318,15 +318,15 @@ Destinations:
 
 **`bree-egress` is Substrate's credential provider.** When a rule needs a
 credential, Substrate's gateway calls a credential provider over mTLS
-(`CredentialProvider.FetchSecret`), passing the identity of the actor it
+(`CredentialProvider.FetchSecret`), passing the identity of the sandbox it
 verified. `bree-egress` serves the `ate-secret://bree.bot/...` URIs. It maps
-the actor to its session and the person it acts for, asks the
+the sandbox to its session and the person it acts for, asks the
 core for that principal's credential for the target, and fails closed on any
 doubt. The credential URI in a policy names a *role* (for example
 `ate-secret://bree.bot/github/acting-principal`), not a stored secret. That is
 how the identity in use follows the work without changing the policy.
 
-The **core writes each actor's `EgressPolicy`** from the organization's policy
+The **core writes each sandbox's `EgressPolicy`** from the organization's policy
 and the session's intent. Allowlists live in the core, and Substrate enforces
 them ([ADR 0033](decisions/0033-network-access.md)). An agent's policy is
 composed from five sources, in order of precedence:
@@ -454,12 +454,12 @@ human widens the intent or says no.
   `bree activity`, and the page at `/activity?org=<organization>`): Slack
   messages and replies, runs and tool calls, tasks, build steps, the git
   gateway's decisions, each sandbox waking and freezing on Substrate, network
-  policy changes and agents' requests for access, and extensions: events routed to actors, deliveries with their calls, waits,
-  timers and retries, parked actors, and versions waiting, approved and live.
-  An Extensions view shows each actor's state and each delivery's calls. Events
+  policy changes and agents' requests for access, and extensions: events routed to workflow instances, deliveries with their calls, waits,
+  timers and retries, parked workflow instances, and versions waiting, approved and live.
+  An Extensions view shows each workflow instance's state and each delivery's calls. Events
   are published where they happen and reach every node. Substrate has no change
   feed, so while someone follows, the node they're on lists the organization's
-  actors a few times a second and reports each change with its exact duration,
+  sandboxes a few times a second and reports each change with its exact duration,
   from Substrate's own timestamps.
 
 ## Extensions: what the team programs
@@ -475,12 +475,12 @@ Bree's core stays small; companies program their own workflow with code
   causation), under a gap-free per-organization `seq`.
 - **Matching in the core.** Extensions describe their subscriptions from
   code; the core compiles them to data and routes each organization's events
-  in order, one router at a time, to entity actors keyed by the extension's
-  key templates, and to the actors' waits.
-- **Actors are rows.** Each delivery leases its actor (attempt and token);
+  in order, one router at a time, to workflow instances keyed by the extension's
+  key templates, and to the instances' waits.
+- **Workflow instances are rows.** Each delivery leases its workflow instance (attempt and token);
   the worker's result applies only while the attempt is current. Effects
   are journaled by delivery and position, so retries don't repeat them.
-  Failing deliveries park their actor until an owner acts.
+  Failing deliveries park their workflow instance until an owner acts.
 - **Workers** are sandboxed processes speaking the protocol over HTTP; the
   TypeScript SDK (`@breehq/extension`, the extensions repository) is first.
   They act only through the core: tasks, short-lived agents for judgments
@@ -490,7 +490,7 @@ Bree's core stays small; companies program their own workflow with code
   environment Bree builds; a merge to its default branch deploys. Each
   version runs in a sandbox of its own, forked from the build, which the
   core reaches only through its runner and which reaches only the core,
-  with its actor identity on every call.
+  with its sandbox's identity on every call.
 - **People stay in charge.** An owner approves exactly what a version may
   do; clicks act for a person only as the button's intent declared; agents
   author extensions through MCP (guide, event catalog, redacted samples) but
@@ -562,7 +562,7 @@ See [decision 0004](decisions/0004-home-repo.md).
 | `breehq/bree-core` | `core/` | Control plane (Elixir/Phoenix), including the MCP tool gateway and the platform API, MCP and web UI |
 | `breehq/bree-runner` | `runner/` | In-sandbox bridge. Owns the core–runner protocol |
 | `breehq/bree-substrate` | `substrate/` | Agent Substrate on Kubernetes, worker pools, sandbox network policy, and the sandbox images |
-| `breehq/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps an actor to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
+| `breehq/bree-egress` | `egress/` | Credential provider for Substrate's egress gateway: maps a sandbox to the person its agent acts for, then to a credential. Also `bree-gitgw`, the git gateway ([ADR 0017](decisions/0017-git-providers.md)) |
 | `breehq/bree-builder` | `builder/` | Builds environments from `.bree/` definitions on executor pods ([ADRs 0016](decisions/0016-environment-builds.md), [0023](decisions/0023-build-executor.md)) |
 | `breehq/bree-cli` | `cli/` | The Go CLI, Bree's first human interface ([ADR 0010](decisions/0010-cli-first.md)): setup, onboarding, configuration and day-to-day use |
 | `breehq/bree-infra` | `infra/` | How Bree is installed ([ADR 0029](decisions/0029-installs.md)): the release manifest, the Helm chart, the one-node appliance and, later, cloud modules |

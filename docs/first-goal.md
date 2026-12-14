@@ -8,10 +8,10 @@ Prove the platform bet before the core exists. A script stands in for the core.
 
 For **both** Claude Code and Codex, on the local dev cluster (`bin/dev up`):
 
-1. **Create** an actor from a Bree sandbox image containing the harness, its ACP adapter and a prototype runner.
+1. **Create** a sandbox from a Bree sandbox image containing the harness, its ACP adapter and a prototype runner.
 2. **Prompt** it through Substrate's router, for example "create `notes.md` with three ideas", and stream the ACP output back.
 3. **Suspend** it explicitly.
-4. **Send a follow-up through the router,** so the request itself resumes the actor: "what's in `notes.md`? Add a fourth." This proves that both the conversation and the files survived.
+4. **Send a follow-up through the router,** so the request itself resumes the sandbox: "what's in `notes.md`? Add a fourth." This proves that both the conversation and the files survived.
 5. **No credential in the sandbox.** The harness holds a placeholder, and the model API key is injected at the egress gateway.
 
 ## What we measure

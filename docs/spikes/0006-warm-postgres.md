@@ -1,6 +1,6 @@
 # Spike 0006: Workspaces that start with PostgreSQL running and seeded
 
-**Date:** 2026-11-26 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per actor · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Code:** `dev/spikes/0006-warm-postgres/` at 9fec959 (since removed)
+**Date:** 2026-11-26 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per sandbox · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Code:** `dev/spikes/0006-warm-postgres/` at 9fec959 (since removed)
 
 ## Question
 Can a workspace start from a Substrate memory snapshot with PostgreSQL already running and seeded? How fast?
@@ -35,7 +35,7 @@ Golden snapshots for both templates were ready **11 s** after the templates were
 | | reset the database from `app_template` | 0.41 s |
 | | wake the fork again after a suspend | 0.53 s |
 
-Every workspace reported the same `pg_postmaster_start_time`, the moment the template's golden actor started Postgres. Workspaces resume a running Postgres; they never start one or replay WAL.
+Every workspace reported the same `pg_postmaster_start_time`, the moment the template's golden sandbox started Postgres. Workspaces resume a running Postgres; they never start one or replay WAL.
 
 ## What this means
 - **Warm, seeded services work, and they're fast.** A workspace forked from a tag answers a query about a second after it's created, with its data and server process already in place. We give up nothing by seeding once and forking many times.

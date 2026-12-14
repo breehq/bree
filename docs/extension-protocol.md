@@ -1,13 +1,22 @@
-# Extension protocol, version 1
+# Extension protocol, version 2
 
 The contract between the core and an extension's workers ([ADR 0030](decisions/0030-extensions.md)). HTTP and JSON. Field names are `snake_case`. Times are RFC 3339 UTC strings. Unknown fields are ignored by both sides, so either can add optional fields within a version.
+
+### Changes from version 1
+
+Actors were renamed workflow instances. Every `"protocol": 1` is `"protocol": 2`, and:
+
+- manifest `actors` is `workflow_instances`; `schedules[].actor_type` and `tools[].actor_type` are `workflow_instance_type`;
+- the `actor` object in `/handle` and `/tool` bodies is `workflow_instance`, with the same fields;
+- `causation.actor_id` is `causation.workflow_instance_id`;
+- the action `actors.emit` is `workflow_instances.emit`, and the event it delivers is `workflow_instance.emitted`.
 
 ## Transport
 
 - **The core calls the worker** at its base URL: `POST /describe`, `POST /handle`, `POST /tool`.
 - **The worker calls the core** at the `api` URL it's given, `POST <api>/<action>`, with `bree-token: <token>` from the delivery or call it's working on.
 - **Workers registered by URL** are signed, core to worker: every request carries `bree-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>" with the worker's secret>`. A worker refuses a signature older than 5 minutes or one that doesn't verify.
-- **Hosted workers** (below) are reached only through their sandbox's runner (`/v1/proxy/<port>/<path>`), which verifies the core's token, so they check no signature and listen on localhost. Their calls to the core leave `Authorization` to the sandbox's egress gateway, which puts the sandbox's actor JWT there; the core refuses a call with a hosted version's token that doesn't come from one of that extension's workers.
+- **Hosted workers** (below) are reached only through their sandbox's runner (`/v1/proxy/<port>/<path>`), which verifies the core's token, so they check no signature and listen on localhost. Their calls to the core leave `Authorization` to the sandbox's egress gateway, which puts the sandbox's Substrate actor JWT there; the core refuses a call with a hosted version's token that doesn't come from one of that extension's workers.
 - Responses are `200` with JSON. Any other status, a timeout or malformed JSON is a failed attempt.
 
 ## Events
@@ -30,7 +39,7 @@ The contract between the core and an extension's workers ([ADR 0030](decisions/0
   "causation": {
     "principal": {"id": "...", "kind": "human", "handle": "ada", "member": true},  // null when unknown
     "external": {"provider": "github", "login": "ada"},   // who the source says acted, when it says
-    "task_id": null, "extension": null, "actor_id": null, "event_id": null,
+    "task_id": null, "extension": null, "workflow_instance_id": null, "event_id": null,
     "hops": 0
   },
   "headers": {"x-github-event": "pull_request"},          // allowlisted only
@@ -39,26 +48,26 @@ The contract between the core and an extension's workers ([ADR 0030](decisions/0
 ```
 
 - `causation.principal.kind` is `human`, `bree` or `extension`; `member` is false for someone the source names who isn't a member of the organization.
-- `causation.extension` is the extension's name when its actor caused the event (directly, or through a task it started). `hops` counts how many extension-caused steps led here.
+- `causation.extension` is the extension's name when one of its workflow instances caused the event (directly, or through a task it started). `hops` counts how many extension-caused steps led here.
 - **Bree's own events** (`source: "bree"`):
-  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed`, `cancelled` or `expired`; an expired task also has `reason`: `pull_request_closed` or `inactive`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the actor that started the task.
+  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed`, `cancelled` or `expired`; an expired task also has `reason`: `pull_request_closed` or `inactive`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the workflow instance that started the task.
   - `agent_run.answered` (`run_id`, `name`, `answer`) and `agent_run.failed` (`run_id`, `name`, `error`), as `kind: "agent_run"`.
-  - `wait.expired` (`wait`), `timer.fired` (`timer`), `actor.emitted` (`from`: `{type, key}`, `payload`).
+  - `wait.expired` (`wait`), `timer.fired` (`timer`), `workflow_instance.emitted` (`from`: `{type, key}`, `payload`).
   - `slack.interaction`, as `kind: "interaction"`: `button`, `label`, `value`, `person` (`handle`, `name`, `member`, `slack_user`; null when they haven't linked Slack or aren't a member), `slack_user`, `channel`, `ts`, `intent` (`id`, `action`, `arguments`, `used`; null for a button without one), `confirmed`.
-- **Slack messages** (`source: "slack"`, `type: "message"`, `action`: the subtype or null): the payload is Slack's message event. `resources.channel.id`, and `resources.thread`: `key` (`<channel>:<thread ts or ts>`, the natural actor key), `ts`, and `extension` when an extension's actor owns the thread. Only routed channels, owned threads and listened channels enter the stream.
+- **Slack messages** (`source: "slack"`, `type: "message"`, `action`: the subtype or null): the payload is Slack's message event. `resources.channel.id`, and `resources.thread`: `key` (`<channel>:<thread ts or ts>`, the natural workflow instance key), `ts`, and `extension` when an extension's workflow instance owns the thread. Only routed channels, owned threads and listened channels enter the stream.
 - **Schedules** (`source: "schedule"`, `type`: the schedule's id; payload `schedule`, `at`), delivered as `kind: "event"` with `subscription: "schedule:<id>"`.
 
 ## Manifest: `POST /describe`
 
-Request: `{"protocol": 1}`. Response:
+Request: `{"protocol": 2}`. Response:
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 2,
   "name": "review-loop",
-  "sdk": {"name": "@breehq/extension", "version": "0.1.0"},
+  "sdk": {"name": "@breehq/extension", "version": "0.2.0"},
   "state_version": 1,
-  "actors": [
+  "workflow_instances": [
     {
       "type": "pull_request",
       "subscriptions": [
@@ -78,11 +87,11 @@ Request: `{"protocol": 1}`. Response:
       ]
     }
   ],
-  "schedules": [{"id": "weekly", "cron": "0 9 * * 1", "timezone": "America/Los_Angeles", "actor_type": "upkeep", "key": "upkeep"}],
+  "schedules": [{"id": "weekly", "cron": "0 9 * * 1", "timezone": "America/Los_Angeles", "workflow_instance_type": "upkeep", "key": "upkeep"}],
   "tools": [
     {
       "name": "report_fixup", "description": "...", "input_schema": {},
-      "scope": "provenance", "actor_type": "pull_request"
+      "scope": "provenance", "workflow_instance_type": "pull_request"
     }
   ],
   "connectors": [
@@ -127,13 +136,13 @@ Request: `{"protocol": 1}`. Response:
 
 ### Keys
 - A key template interpolates `{path}` with the same path rules. A path through `[]` yields one key per element. A missing value yields no key, and the event isn't delivered for that subscription.
-- Keys are per extension and actor type. Prefer stable ids (`repository.id`) to names.
+- Keys are per extension and workflow instance type. Prefer stable ids (`repository.id`) to names.
 
 ## Deliveries: `POST /handle`
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 2,
   "api": "https://core.example/ext/v1",
   "delivery": {
     "id": "...", "attempt": 3, "token": "...", "deadline_ms": 60000,
@@ -144,7 +153,7 @@ Request: `{"protocol": 1}`. Response:
     "replay": false             // true when this delivery has journaled calls from an earlier attempt
   },
   "extension": {"id": "...", "name": "review-loop", "version": "sha256:..."},
-  "actor": {
+  "workflow_instance": {
     "id": "...", "type": "pull_request", "key": "pr:123456#42", "keys": ["pr:123456#42"],
     "new": false, "state": {}, "state_version": 1, "written_by": "sha256:..."
   },
@@ -158,7 +167,7 @@ Response:
 {
   "state": {},                  // omitted or null: keep the current state
   "state_version": 1,
-  "decline": false,             // for a new actor: don't create it
+  "decline": false,             // for a new workflow instance: don't create it
   "waits": [
     {"name": "ci", "source": "github", "type": "check_suite", "actions": ["completed"],
      "match": {"check_suite.head_sha": "abc123"},   // at least one equality: the correlation
@@ -172,22 +181,22 @@ Response:
 }
 ```
 
-- `kind` says why the actor is called: `event` (a subscription matched, `subscription` names it; schedule ticks too, as `schedule:<id>` with an event of source `schedule`), `wait` (the named wait matched), `wait_expired` and `timer` (event types `wait.expired` and `timer.fired`), `emitted` (another actor's `actors.emit`: event type `actor.emitted`, payload `from` and `payload`), `agent_run` (event type `agent_run.answered` with `run_id`, `name`, `answer`, or `agent_run.failed` with `error`).
+- `kind` says why the workflow instance is called: `event` (a subscription matched, `subscription` names it; schedule ticks too, as `schedule:<id>` with an event of source `schedule`), `wait` (the named wait matched), `wait_expired` and `timer` (event types `wait.expired` and `timer.fired`), `emitted` (another workflow instance's `workflow_instances.emit`: event type `workflow_instance.emitted`, payload `from` and `payload`), `agent_run` (event type `agent_run.answered` with `run_id`, `name`, `answer`, or `agent_run.failed` with `error`).
 - A wait or timer with an existing name replaces it.
 - A wait is matched from the delivery's event onward (by `seq`), so an event that arrived during the handler is still caught.
-- When the actor's lease has moved on (the deadline passed and another attempt began), the result is discarded.
+- When the workflow instance's lease has moved on (the deadline passed and another attempt began), the result is discarded.
 
 ## Tool calls: `POST /tool`
 
 ```json
 {
-  "protocol": 1, "api": "...",
+  "protocol": 2, "api": "...",
   "call": {"id": "...", "token": "...", "deadline_ms": 30000},
   "extension": {"id": "...", "name": "review-loop", "version": "..."},
   "tool": "report_fixup",
   "arguments": {},
   "caller": {"agent_id": "...", "kind": "task", "task_id": "..."},
-  "actor": { }                  // as in /handle, when the tool is provenance-scoped
+  "workflow_instance": { }      // as in /handle, when the tool is provenance-scoped
 }
 ```
 
@@ -213,7 +222,7 @@ Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...
 | `slack.dm` | yes | `person` (handle) or `slack_user`, `text`, `buttons` | `channel`, `ts` |
 | `slack.handoff` | yes | `channel`, `ts`: a message that reached the extension | Bree's front agent takes the thread over from that message; the extension no longer owns it |
 | `people.lookup` | no | `github_login`, `slack_user` or `handle` | `person`: `handle`, `name`, `github_login`, `slack_user`, `member` |
-| `actors.emit` | yes | `type`, `key`, `payload`, `create` | |
+| `workflow_instances.emit` | yes | `type`, `key`, `payload`, `create` | |
 | `keys.claim` | yes | `key` | `claimed` or error `conflict` |
 | `keys.release` | yes | `key` | |
 | `activity.publish` | yes | `text`, `data` | |
@@ -222,7 +231,7 @@ Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...
 - `github.request` uses an installation token narrowed to the request's repository and the extension's GitHub permissions. Only `/repos/{owner}/{repo}/...` of granted, connected repositories. Writes are limited to pull requests (and their reviews, comments, reviewers), issues (comments, labels, assignees, reactions), check runs, statuses, and, with `merge: write`, `PUT .../pulls/{n}/merge`. GraphQL, git data, contents writes and repository administration are refused.
 - `http.request` needs two grants: the extension's permissions name the secret and the host, and the secret's own grant has an egress rule for the host with `extensions` in its `for`, which says how it's sent (a header with a prefix, or basic auth). The host is resolved once and must be public; the request is pinned to that address; no redirects; answers are capped at 1 MB.
 - `slack.post` with `own_thread` works for a thread the extension started (a top-level post, or a reply in a thread it posted), or in a channel it may listen to or route.
-- Effects that reach people or other systems are refused with `limited` once an event is 8 extension-caused steps from anything a person did. An actor that handles more than 300 deliveries in 10 minutes parks.
+- Effects that reach people or other systems are refused with `limited` once an event is 8 extension-caused steps from anything a person did. A workflow instance that handles more than 300 deliveries in 10 minutes parks.
 - A call refused before it was sent, or that didn't reach the other side (unreachable, 429, 502, 503, 504), isn't journaled: a retry sends it again. Anything else is, and a retry gets the same answer.
 - `github.request` and `http.request` answer `ok` only for a 2xx; any other status is `failed`, with `status` and `body`, so a refused write can't pass for success.
 - `people.lookup` answers `not_found` when no member matches.
@@ -233,7 +242,7 @@ Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...
 
 An organization's extensions repository is built by Bree ([ADR 0030](decisions/0030-extensions.md)) in an environment that defines a command service named `extension-worker` with a `port`. It serves the repository's extensions on localhost:
 
-- `GET /` answers `{"protocol": 1, "extensions": ["<name>", ...]}`;
+- `GET /` answers `{"protocol": 2, "extensions": ["<name>", ...]}`;
 - `POST /<name>/describe`, `/<name>/handle` and `/<name>/tool` are the calls above, for one extension.
 
 The core starts it with `BREE_EXTENSION=<name>` in each extension's own sandbox, where it must load that extension alone, and without it in a throwaway sandbox with no network, to list and describe them. `bree-extension host` implements this.

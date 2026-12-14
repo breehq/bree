@@ -38,5 +38,5 @@
 - **A snapshot's processes can have loaded files older than the task's commit.** A server that doesn't reload them serves stale code; the author keys what it can't reload. Two workspaces of the same commit can start from different snapshots, so their processes' history differs, never their files.
 - **Every refresh is a new image and template.** Until superseded templates are collected, they accumulate (see [deferred](../deferred.md)).
 - **Open:**
-  - Collecting superseded templates and warm tags once no actor uses them.
+  - Collecting superseded templates and warm tags once no sandbox uses them.
   - Copying warm inputs into the warm sandbox instead of the image, so a refresh that changes only them reuses the template and pays only the warm stage.

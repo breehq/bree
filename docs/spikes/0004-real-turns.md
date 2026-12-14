@@ -1,12 +1,12 @@
 # 0004: Real model turns on gVisor
 
-**Date:** 2026-11-23 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per actor · **Image:** as in [0002](0002-runner-on-substrate.md) · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Script:** `bree-substrate/bench/turns` (removed with the Kubernetes Secrets stand-in, ADR 0012; turn benchmarks now go through the core)
+**Date:** 2026-11-23 · **Substrate:** v1.0.0, gVisor class, 2 vCPU / 2 GiB per sandbox · **Image:** as in [0002](0002-runner-on-substrate.md) · **Cluster:** as in [0001](0001-substrate-smoke.md) · **Script:** `bree-substrate/bench/turns` (removed with the Kubernetes Secrets stand-in, ADR 0012; turn benchmarks now go through the core)
 
 **Status:** Claude Code done. Codex is paused: its dev key returned 401, so its turns never reached the model, but they did measure the resume path, since each 401 came back from the provider through the egress gateway.
 
 ## Cases
 
-1. **First turn** on a new actor, which starts suspended from the template's golden snapshot.
+1. **First turn** on a new sandbox, which starts suspended from the template's golden snapshot.
 2. **Remember:** a code word, and a file `notes.md` holding it. Then a suspend.
 3. **Recall** after the resume: the word from the conversation (without reading files), then the file's contents.
 4. **Resume cycles:** suspend, then a one-word turn, repeated.
@@ -23,7 +23,7 @@
 
 - **A session continues after a suspend.** The recall turn answered `thistle-24471 thistle-24471`: the code word from the conversation, and the contents of the file it wrote before the suspend.
 - **From suspended to a one-word answer in about 1.5 s,** of which about 0.28 s is resume and harness check. The rest is the model.
-- **The first turn on a new actor costs about 1.3 s more,** for the harness's start and the session's creation. The core can hide it by creating a front agent's actor and session before the first message arrives.
+- **The first turn on a new sandbox costs about 1.3 s more,** for the harness's start and the session's creation. The core can hide it by creating a front agent's sandbox and session before the first message arrives.
 
 ## Codex (invalid key: resume path only)
 

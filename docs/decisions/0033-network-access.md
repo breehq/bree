@@ -7,7 +7,7 @@
 - **Teams need different things in different places.** A task agent in a Node repository needs npm; one in a billing service needs a payment provider's sandbox API; a front agent answers questions and needs neither. What's reasonable is the organization's call, and what a repository needs is known to the people who maintain it.
 - **Whoever writes the definition runs the agent.** Definitions change on branches and in agents' own workspaces (0022). A repository that could allow any host would let an agent that edits it open the network to itself.
 - **Agents hit closed hosts mid-task.** Today the only recourse is to stop and tell a person, who has no way to open one host for one task.
-- **Substrate's egress policy** allows `http`, `https` (intercepted, with effects such as replacing a header) and `tls_passthrough` rules by host name (an exact name, a leftmost `*.` wildcard over exactly one label, or `*`) and port. The most specific match decides; two rules on the same pattern and port are refused at admission. There's no raw TCP beyond TLS, and no UDP. A change reaches a running actor within about five seconds, and DNS for a name no rule allows answers `NXDOMAIN`, which nothing logs.
+- **Substrate's egress policy** allows `http`, `https` (intercepted, with effects such as replacing a header) and `tls_passthrough` rules by host name (an exact name, a leftmost `*.` wildcard over exactly one label, or `*`) and port. The most specific match decides; two rules on the same pattern and port are refused at admission. There's no raw TCP beyond TLS, and no UDP. A change reaches a running sandbox within about five seconds, and DNS for a name no rule allows answers `NXDOMAIN`, which nothing logs.
 - **The egress gateway reaches whatever its network can.** It resolves a name and dials it. A rule for a name inside the cluster, or `*`, reaches the cluster's services over HTTP and TLS.
 
 ## Decision
@@ -15,7 +15,7 @@
 ### Where access comes from, in order of precedence
 An agent's egress policy is composed by the core, from five sources:
 
-1. **Bree's own destinations:** the model API with the organization's credential, the tool gateway and the git gateway, with the actor's token.
+1. **Bree's own destinations:** the model API with the organization's credential, the tool gateway and the git gateway, with the sandbox's token.
 2. **Secrets granted to agents,** each at its hosts with its credential (0025).
 3. **The organization's baseline rules** for the agent's kind and repository.
 4. **The environment's requests,** each within the organization's ceiling.

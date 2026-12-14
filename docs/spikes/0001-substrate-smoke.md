@@ -16,8 +16,8 @@ The counter has a small memory footprint, so these are a **floor**, not a predic
 | What | Time |
 |---|---|
 | First request, waking from the golden snapshot | 0.54 s |
-| Request to a running actor | 0.06 s |
-| Request to a suspended actor, which resumes it (6 runs) | **0.20–0.29 s** |
+| Request to a running sandbox | 0.06 s |
+| Request to a suspended sandbox, which resumes it (6 runs) | **0.20–0.29 s** |
 | `SuspendActor`, asynchronous | ~0.2 s |
 | `SuspendActor`, synchronous (snapshot in object storage) | ~0.8 s |
 

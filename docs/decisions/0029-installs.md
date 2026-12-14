@@ -15,7 +15,7 @@
 ## Decision
 
 ### Kubernetes is the only target
-- **An install is a Kubernetes cluster running Bree.** No other platform runs Substrate: ECS, Fargate and serverless platforms don't give the node control gVisor and checkpoints need, and a VM without Kubernetes can't run actors.
+- **An install is a Kubernetes cluster running Bree.** No other platform runs Substrate: ECS, Fargate and serverless platforms don't give the node control gVisor and checkpoints need, and a VM without Kubernetes can't run sandboxes.
 - **Small installs are still Kubernetes:** a one-node cluster on one VM (below), not a separate way to run Bree.
 
 ### One package, a platform contract, a module per cloud
@@ -44,7 +44,7 @@
 - **Backups leave the VM by default.** An install without an off-VM backup target warns at every start. A lost disk with no backup loses the install.
 - **The core runs two replicas even on one node,** so an upgrade hands coordinators over instead of dropping them ([ADR 0028](0028-coordinator-ownership.md)).
 - **Sandboxes use gVisor,** which needs no nested virtualization and runs on any cloud VM. MicroVMs wait for a company that asks and hardware that allows them.
-- **Sizing starts at 16 vCPU and 64 GB.** The number of workers is the knob: each worker holds one running actor, and suspended actors hold none.
+- **Sizing starts at 16 vCPU and 64 GB.** The number of workers is the knob: each worker holds one running sandbox, and suspended sandboxes hold none.
 - **Substrate goes in with its own installer,** in its in-cluster shape: its Postgres, snapshot storage and telemetry in the cluster. Its other shape is GKE's; EKS needs one of our own.
 - **One command builds it from nothing on k3d** (`appliance/appliance up`), from released images or from local checkouts, and CI does that for every change to `bree-infra`. The dev cluster becomes the same install, so the install path is what we run every day.
 

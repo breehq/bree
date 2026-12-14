@@ -18,16 +18,16 @@
 - Secrets are write-only through the API. People and agents can set, replace and delete them, and see who set them and when. No endpoint returns a value, except the one internal endpoint below.
 
 **Model access is a secret with a kind.** `bree secrets set anthropic` (0025) reads the credential on stdin and records its kind: an API key or a Claude OAuth token.
-- The core writes each actor's egress rule for the model API from that kind: which header to replace, with what prefix.
+- The core writes each sandbox's egress rule for the model API from that kind: which header to replace, with what prefix.
 - The runner tells the harness which credential to expect, with a placeholder value.
 - The template no longer knows.
 
 **bree-egress resolves credentials by asking the core (0006).** It's a Go service implementing Substrate's `CredentialProvider.FetchSecret` for `ate-secret://bree.bot/<org-id>/<secret-name>` URIs.
 - **Who may call it:** it accepts only the egress gateway's mTLS identity.
-- **What it does:** it passes the URI and the actor's SPIFFE ID (`spiffe://substrate-actor.local/actor/<atespace>/<actor>`) to the core's internal endpoint. That endpoint is the only one that returns a secret.
+- **What it does:** it passes the URI and the sandbox's SPIFFE ID (`spiffe://substrate-actor.local/actor/<atespace>/<actor>`) to the core's internal endpoint. That endpoint is the only one that returns a secret.
 - **How the core checks:**
   - The caller presents bree-egress's projected service-account token, with audience `bree-core`, and the core verifies it with a Kubernetes TokenReview.
-  - The actor must be a live agent of the organization the URI names.
+  - The sandbox must belong to a live agent of the organization the URI names.
   - That agent must be allowed that secret: its harness's model credential, or a secret whose grant gives it to agents working where this one does (0025).
   - The core audits each resolution against the principal of the agent's running turn.
 - **Failures fail closed.** Anything unknown is denied. The core being unreachable is a retryable 503 at the gateway.
@@ -47,5 +47,5 @@
 - **Open:**
   - Per-principal credentials (a person's GitHub token) use the same path, keyed by the running turn's principal.
   - Deleting an organization's runtime when the organization is deleted.
-  - Deleting templates a newer spec has replaced, once no actor uses them.
-  - In dev the core acts as Substrate's bootstrap owner. Production gives it a role that can create atespaces, templates and actors, and nothing more.
+  - Deleting templates a newer spec has replaced, once no sandbox uses them.
+  - In dev the core acts as Substrate's bootstrap owner. Production gives it a role that can create atespaces, templates and sandboxes, and nothing more.

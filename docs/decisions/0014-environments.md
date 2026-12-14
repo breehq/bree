@@ -15,7 +15,7 @@
 
 An organization has any number of environments. A repository will have any number too, so the link is one-to-many from the start.
 
-**A workspace is an instance of an environment.** It's the actor a task agent works in (0008), started from its environment's template. "Environment" names the definition and "workspace" the running copy, and the two words don't mix.
+**A workspace is an instance of an environment.** It's the sandbox a task agent works in (0008), started from its environment's template. "Environment" names the definition and "workspace" the running copy, and the two words don't mix.
 
 **Each task runs in exactly one environment, named when it starts:**
 - Bree names it in `start_task`.

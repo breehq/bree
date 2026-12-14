@@ -21,7 +21,7 @@ An install hosts any number of organizations. A fresh install creates one, and n
 **The core declares the organization for each process, and `Bree.Repo` passes it to Postgres**:
 - A process works either for one organization or for the system. `Bree.Repo` opens each database call with a transaction that sets the declared scope. A call made without a scope raises.
 - Entry points declare the scope: the API and MCP controllers for the authenticated organization, and each agent's turn coordinator for its agent's organization.
-- **System scope** is only for finding out which organization something belongs to: resolving an API token or an actor, creating an organization, and finding agents with work after a restart. Each use is a call to `Repo.system/1`, so the uses are easy to find and review.
+- **System scope** is only for finding out which organization something belongs to: resolving an API token or a sandbox, creating an organization, and finding agents with work after a restart. Each use is a call to `Repo.system/1`, so the uses are easy to find and review.
 
 **A few tables live outside organizations** and stay small (architecture, Scaling): the global identity of a person who belongs to several organizations, and later routing to cells.
 

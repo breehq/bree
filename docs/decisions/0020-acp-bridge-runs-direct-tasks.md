@@ -33,7 +33,7 @@
 - **A user-facing MCP server**, offering the same task functions to people's own agents, comes later. The CLI is the interface until then.
 
 ## Consequences
-- The core–runner protocol becomes v1. Actors on the v0 runner can't be resumed by the new core; dev data from before this change is dropped.
+- The core–runner protocol becomes v1. Sandboxes on the v0 runner can't be resumed by the new core; dev data from before this change is dropped.
 - The front agent is steered by mid-run messages too: a second message to a busy front agent reaches it now instead of queuing.
 - Every ACP message is in the log and stored by the core, so a transcript of the whole session can be rebuilt from the core alone.
 - Harness parity (rule 7) depends on both adapters keeping their v2 behavior. The conformance suite should cover steering.
