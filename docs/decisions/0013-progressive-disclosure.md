@@ -1,42 +1,69 @@
 # 0013: Bree discovers what it can do, as it needs it
 
-**Status:** Accepted, 2026-11-26.
+**Status:** Accepted, 2026-11-26. Amended 2026-12-14: the catalog, `bree_help`, harness tool search and skills over MCP, as built.
 
 ## Context
 - Two failures pull in opposite directions:
   - **It claims it can't.** Bree tells someone it can't do something we built it to do.
   - **We overload its prompt.** We avoid the first failure by putting every capability, procedure and system detail into its prompt at session start. That costs tokens on every turn, dilutes attention, and gets worse with each feature.
 - What Bree can do also depends on context: which organization, which connections it has, the person asking, the conversation's intent, and whether it's a front agent or a task agent (ADR 0008). A static prompt can't say what's true for this turn.
-- The harnesses already disclose things progressively. A skill shows only its name and description until it's used, and MCP tools carry their own descriptions.
+- The harnesses already disclose things progressively. A skill shows only its name and description until it's used, MCP tools carry their own descriptions, and Claude Code and Codex defer MCP tools: only names and the server's instructions load at the start, and the model searches for the rest.
 
 ## Decision
 **Bree's self-knowledge is layered. Each layer is small, and points to the next.**
 
-1. **The prompt is a map, not a manual.** Session instructions carry only who Bree is, its standing rules, what kind of agent it is, and where to look next. They have a token budget enforced by a test. A capability doesn't earn space there; a pointer to it might.
-2. **Tools describe themselves.** The core's MCP tools are the main surface. Each one's name and description say what it does and when to use it. An agent sees only the tools that apply to it, filtered by its kind, its organization's connections and its policy, so the list stays short and true.
-3. **One capability catalog, generated from code.** Every capability has a short entry: what it does, when to use it, what it needs (a connection, a scope, an approval), and how to set that up. The domain functions and their API and MCP definitions generate the catalog. It is the source for:
-   - the CLI's `help --json`;
-   - the API's documentation;
-   - a `bree_help` tool that Bree calls with a question ("can I open a PR?", "how do I watch a task?") and gets back only the relevant entries.
-4. **Procedures are skills.** Multi-step know-how ("triage a failing CI run", "set up a Linear connection") lives in skills, which the harness loads only when they apply (`bree-skills`, the organization's own configuration).
-5. **The core leaves breadcrumbs in the moment.** When a turn's context makes something relevant, the core adds a one-line hint to the turn's framing, chosen in code. For example: a person mentions a pull request, and the organization has no GitHub connection; or a task finished, and its result is waiting. The hint names the tool or skill to use. It isn't a rule: rules stay in code (rule 3).
+1. **The prompt is a map, not a manual.** Session instructions carry only who Bree is, its standing rules, what kind of agent it is, and where to look next. A test holds each kind's prompt to a token budget. A capability doesn't earn space there; a pointer to it might.
+2. **Tools describe themselves.** The core's MCP tools are the main surface. Each one's name and description say what it does and when to use it. An agent sees only the tools that apply to it: those offered to its kind, whose requirements its organization has met (a tool's catalog entry names them, below), and that its policy allows.
+3. **One capability catalog, generated from code.** Every capability has a short entry: what it does, when to use it, what it needs, and how to set that up.
+   - **Tools give their own entries.** `Bree.Tools.Tool.catalog/0` is a required callback: the section, when to use it, keywords, what it needs (`Bree.Catalog.Requirement`: a Slack workspace, a git connection, a repository, network requests turned on), whether it loads upfront, and the CLI commands and API routes people use for the same thing. What it does is its description, so the two can't drift. A requirement gates the tool: it's offered only once the requirement is met, so the tool list and the catalog never disagree.
+   - **What people do through the CLI and the API** that no tool does is a short hand-written list (`Bree.Catalog.Capabilities`). A test fails when an API route appears in no entry, or an entry names a route that doesn't exist. Another fails when a tool module isn't registered.
+   - **Procedures** (below) are entries too, with their steps.
+   - It is the source for `GET /api/v0/catalog`, `bree help --json [question]` (and `bree help "<question>"` for people), and `bree_help`.
+4. **`bree_help` answers questions from the catalog.** Every kind of agent has it. It takes a question ("can I open a pull request?", "how do I watch a task?") and returns only the matching entries, each marked for the caller: **available** now; **needs setup**, with what's missing and the command an owner runs; **for another kind of agent**, with how to get it done (a front agent starts a task; a task agent says so in its summary); or **done by people**, with the `bree` command. Search is exact names first, then a section's name returns the section, then keywords with light stemming over titles, descriptions and each entry's keywords. No embeddings and no model in the core (rule 1). A question that matches nothing gets the index of sections.
+5. **Procedures are skills.** Multi-step know-how lives in the core, one directory each under `priv/skills/<name>/` (`SKILL.md` and supporting files): writing an extension (its reference is the extension guide), changing an environment definition, requesting network access. The core serves them two ways: as MCP skills (below), and through `bree_help` as `procedure` entries with their steps.
+6. **The core leaves breadcrumbs in the moment.** When a turn's context makes something relevant, the core adds a one-line hint to the turn's framing, chosen in code. For example: a person mentions a pull request, and the organization has no GitHub connection; or a task finished, and its result is waiting. The hint names the tool or skill to use. It isn't a rule: rules stay in code (rule 3). Not built yet.
 
-**Bree checks before it says no.** Its standing instructions say: before telling someone it can't do something, ask `bree_help`. If it's possible but missing something (a connection, a scope, an approval), it says what's missing and how to get it, rather than refusing.
+**Bree checks before it says no.** Every kind of agent's session instructions say: before telling anyone it can't do something, or when unsure how, ask `bree_help`. If it's possible but missing something, it says what's missing and how to get it, rather than refusing.
 
-**Evals hold both ends:**
-- **Capability.** For every capability, a scenario where someone asks for it in their own words, and Bree finds it and does it, or says exactly what's missing.
-- **Budget.** The session prompt and the always-visible tool descriptions stay within their token budget.
+### Harness tool search
+We rely on the harnesses' own deferred MCP tool loading; we don't build dynamic tool calling of our own. The core helps it find the right tools:
+- **Server instructions.** `initialize` returns `instructions` generated from the catalog: the sections the caller's tools cover, the words to search with, and to ask `bree_help` before saying no.
+- **A few tools load upfront**, marked in `tools/list` with `"_meta": {"anthropic/alwaysLoad": true}` from their catalog entry:
+  - `bree_help`, so checking before saying no costs no search;
+  - `whoami`;
+  - front agents: `start_task`, `message_task` and `list_tasks`. Delegating and continuing work is almost every turn of a front agent, which is expected to answer quickly; a search before each would add a round trip to most turns;
+  - task agents: `open_pull_request`, how almost every task ends;
+  - short-lived agents: `respond`, the only way they finish.
+  Everything else is found by search. The instructions and the upfront tools have a token budget per kind of agent, held by a test.
+- **Descriptions start with the words an agent would search for** ("Task status: …", "Network policy: …"). Tool names don't change yet: prefixing them by section (`task_status` → `tasks_status`, and so on) is a follow-up, to make after the MCP proxy lands so the two don't conflict.
+
+### Skills over MCP: an exception to harness parity
+Claude Code 2.1.331 and later load skills from an MCP server (the `io.modelcontextprotocol/skills` extension, SEP-2640). The core declares the extension and the `resources` capability in `initialize`, and serves `skills/list` and `skills/get` (each skill's frontmatter and a manifest of its files with SHA-256 digests and sizes) and `resources/read` for `skill://<name>/<path>`. In Claude Code they're named `bree:<name>`. They don't activate yet (below).
+
+This is a deliberate exception to rule 7: harnesses that load skills from a server get Bree's procedures as skills; the others get the same procedures, with the same text, through `bree_help`. Nothing about policy or capability differs between them, only how the know-how is delivered.
+
+### What we verified on the stack
+Read from the pinned sources (Claude Code 2.1.332, `@agentclientprotocol/claude-agent-acp` 0.113.0 with its Agent SDK, `codex-acp` 2.12.1) and the policy the core writes, not yet on a running cluster:
+- **The adapter passes the environment through.** claude-agent-acp starts Claude Code through the Agent SDK's `query()` with the runner's whole environment, and loads user settings (`settingSources` includes `user`). It sets nothing about tool search itself. The agent layer's `claude-settings.json` sets `ENABLE_TOOL_SEARCH=true`: it's already the default in 2.1.332, and pinning it keeps a change of default from loading every tool upfront.
+- **Turning off built-in tools had turned off tool search.** Front agents run without Claude Code's own tools; the runner passed `tools: []`, which also withholds the ToolSearch tool, and without it every MCP tool loads upfront. The runner now passes `tools: ["ToolSearch"]`. `alwaysLoad` matters for front agents only with that change.
+- **`alwaysLoad` and instructions.** Claude Code keeps a tool with `_meta["anthropic/alwaysLoad"]: true` loaded unless the server's configuration says otherwise, which ours doesn't. It reads `instructions` from `initialize` and cuts them at 4,096 characters.
+- **The model path keeps tool search's fields.** The sandbox calls `api.anthropic.com` itself, with no `ANTHROPIC_BASE_URL`. The core's egress rule for it (`Bree.Models.access/2`) is an `https` rule whose only effect is `replace_headers` for the credential header, and Substrate's gateway replaces that header's value and forwards the request otherwise unchanged. So the `anthropic-beta` header and the body's `defer_loading` and `tool_reference` reach the API.
+- **`list_changed` can't be sent.** Claude Code refetches `tools/list` on `notifications/tools/list_changed` only when the server advertises `tools.listChanged`, and the notification needs an SSE stream. Our server is stateless JSON and says `listChanged: false`.
+- **Skills over MCP don't activate yet.** Claude Code 2.1.332 discovers skills only over MCP protocol revision 2026-07-28 (it probes `server/discover` first, then falls back to `initialize`), behind a remote feature flag that's off by default and plan checks that API-key sessions don't pass. The core speaks 2025-06-18, so today Claude Code ignores the skills it declares, and procedures reach every harness through `bree_help`. The skills methods follow SEP-2640 exactly (frontmatter, manifests with digests and sizes, `resources/read`), so supporting 2026-07-28 is what turns them on. That revision changes more than skills (`server/discover`, request metadata, cached list results), so it's a change of its own.
+- **Codex** gets the same MCP server as configuration and does no tool search of its own.
 
 ## Consequences
 - **Definition of done.** A capability is done when it is all of these, which extends ADR 0010:
   - a domain function;
   - in the API and MCP;
   - usable from the CLI;
-  - in the catalog;
+  - in the catalog: a tool's `catalog/0`, or an entry in `Bree.Catalog.Capabilities` naming its API routes;
   - covered by a discovery eval.
 - Adding capabilities doesn't grow every turn's context. What grows is the catalog and the skills, which load only when asked for.
 - Breadcrumbs are code in the core, so they're testable and audited, and they can't quietly turn into policy.
-- The tool list differs by agent and organization, so Bree's own description of what it can do is honest for the session it's in.
+- The tool list differs by agent and organization, so Bree's own description of what it can do is honest for the session it's in. The core's MCP server is stateless, has no stream to push on, and advertises `listChanged: false`. The harness lists tools when it starts: a new session, a cold boot or a move to another environment. A resumed sandbox keeps its harness process and its list. So a tool that becomes available (a Slack workspace connected, requests turned on) appears at the next harness start; until then `bree_help` already reports it available, and a call to a tool that's no longer offered is refused as unknown.
 - **Open:**
-  - How the catalog is searched: exact sections at first, retrieval if it grows.
-  - How organizations add catalog entries for their own skills and tools.
+  - Discovery evals: a scenario per capability where someone asks for it in their own words.
+  - Retrieval for the catalog search if keywords stop being enough.
+  - How organizations add catalog entries and procedures of their own; `bree-skills` as a repository when procedures outgrow the core.
+  - The catalog endpoint needs sign-in; an agent setting up a new install can't read it before it has an organization.
