@@ -93,6 +93,21 @@ token, then `bree slack connect` and `bree slack link`. Slack delivers events
 to `BREE_WEBHOOK_URL`, and its OAuth redirects go to `BREE_PUBLIC_URL`, which
 must be HTTPS.
 
+MCP servers ([ADR 0018](docs/decisions/0018-mcp.md)) are tested against the
+core's test server (`core/test/support/test_mcp_server.ex`, also what ExUnit
+uses): tools `echo`, `add`, `slow`, `injection`, `whoami`, `big` and `fail`,
+2026-07-28 and the older handshake, and an OAuth 2.1 server with PKCE and
+dynamic registration. Run it next to the dev cluster from `core/`:
+`nix develop -c mix run --no-start dev/test_mcp.exs --port 4310 --auth oauth`
+(or `--auth none`, `--auth bearer:TOKEN`; it listens on `0.0.0.0` with
+`--ip 0.0.0.0`, which reaches it from the cluster as `10.42.0.2:4310`). The
+core calls MCP servers itself, so register it by a URL the core reaches:
+`bree mcp add test --url http://127.0.0.1:4310/mcp --auth person`, then
+`bree mcp link test` (its authorize page signs you in as `alice`; add
+`&user=<name>` to be someone else). Plain HTTP and private addresses are
+allowed in dev config only. For `--auth bearer:TOKEN`, set the token as an
+organization secret and add with `--auth secret --secret <name>`.
+
 ### Working across repos
 
 1. **Know which repo you're in.** `cd` into the project before running `git`.
