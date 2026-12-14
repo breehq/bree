@@ -81,6 +81,7 @@ workspace:
 | `services` | no | Long-running processes: a map from service name to [service](#services). |
 | `warm` | no | The [warm stage](#warm). Without it, workspaces start from the image with nothing running. |
 | `workspace` | no | What a running workspace needs from Substrate: see [workspace](#workspace). |
+| `network` | no | Hosts the environment's agents need beyond the organization's baseline: see [network for agents](#network-for-agents). |
 
 ### Steps
 
@@ -190,9 +191,33 @@ A task starts from the newest ready build of its environment's digest, from whic
 | `resources` | `cpu` (cores) and `memory` (`Mi`, `Gi`). Default: the install's. |
 | `capabilities` | Linux capabilities the workspace's processes, command services included, need beyond Substrate's defaults, for example `CHOWN` and `SETUID` for PostgreSQL's setup. |
 
-## Network
+## Network for steps
 
 A step's network is its own, and it never reaches another step, the executor, the cluster, or any private, loopback, link-local or reserved address. It resolves names through the cluster's DNS. Its connections to ports 80 and 443 go through the executor's egress proxy, which reads the host each is for (the TLS server name or the HTTP `Host`), checks it against the build's egress policy, and connects to an address it resolved itself. A refused connection is reported in the step's log. Other ports are closed unless the install opens them. The install sets the policy (`--step-egress`, any public host by default) and can allow specific internal addresses, such as a package mirror (`--step-allow`).
+
+## Network for agents
+
+An agent's sandbox reaches only what its egress policy allows ([ADR 0033](../decisions/0033-network-access.md)): Bree's own destinations, hosts of secrets granted to agents, the organization's baseline rules (by default the package registries, for task agents), and what its environment requests:
+
+```yaml
+network:
+  allow:
+    - hosts: [api.stripe.com, files.stripe.com]   # inspect, port 443
+    - hosts: ["*.example-cdn.net"]
+      mode: passthrough
+    - hosts: [mirror.internal-ci.example.com]
+      ports: [8080]
+      mode: http
+```
+
+| Field | Meaning |
+|---|---|
+| `allow` | A list of rules. Up to 64. |
+| `allow[].hosts` | Names (`api.example.com`), wildcards over one label (`*.example.com` matches `api.example.com`, not `example.com` or `a.b.example.com`), or `*`. Lowercase, up to 256. Names under `localhost`, `local`, `internal`, `svc`, `arpa`, `lan`, `home`, `corp` and `intranet`, IP addresses and single-label names are refused. |
+| `allow[].ports` | Up to 16. Default 443, or 80 for `http`. |
+| `allow[].mode` | `inspect` (default): HTTPS the egress gateway intercepts. `passthrough`: TLS forwarded by its server name, for clients that pin certificates or carry their own trust store. `http`: cleartext. |
+
+Every host must be within the organization's **ceiling** (`bree network ceiling`), which is empty by default, even a host the baseline already allows. A host outside it fails validation and the build, and a task's sandbox isn't set up from a build whose request the ceiling no longer covers. Where the baseline or a secret already allows a host and port, theirs applies. The section is for agents' sandboxes: build steps and the warm stage don't use it.
 
 ## Secrets
 
@@ -214,4 +239,5 @@ A grant can limit a secret to some repositories (`--repository`), and egress and
 - missing or cyclic `needs`;
 - services named by `warm` or a step that aren't defined;
 - `data` on a command service, or a relative `data` path;
-- a `version` other than 1.
+- a `version` other than 1;
+- `network` rules with malformed or refused hosts, ports outside 1 to 65535, or an unknown mode, and, from the core, hosts outside the organization's ceiling.

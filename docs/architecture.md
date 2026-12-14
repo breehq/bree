@@ -303,8 +303,9 @@ Destinations:
 2. **Git:** through Bree's git gateway, `bree-gitgw` ([ADR 0017](decisions/0017-git-providers.md)).
    A workspace's `origin` is the gateway, which asks the core per request and
    pushes as the person the agent acts for, at the branches the repository allows.
-3. **Everything else:** package registries, model APIs. These go to hosts
-   allowed by policy, with credentials injected.
+3. **Everything else:** model APIs, package registries, other APIs. These go
+   to hosts the agent's policy allows, with credentials injected where a
+   secret is granted for the host.
 
 **`bree-egress` is Substrate's credential provider.** When a rule needs a
 credential, Substrate's gateway calls a credential provider over mTLS
@@ -318,7 +319,29 @@ how the identity in use follows the work without changing the policy.
 
 The **core writes each actor's `EgressPolicy`** from the organization's policy
 and the session's intent. Allowlists live in the core, and Substrate enforces
-them.
+them ([ADR 0033](decisions/0033-network-access.md)). An agent's policy is
+composed from five sources, in order of precedence:
+
+1. Bree's own destinations: the model API, the tool gateway, the git gateway;
+2. secrets granted to agents, at their hosts, with their credentials;
+3. the organization's **baseline rules** for the agent's kind and repository,
+   which can name **presets** Bree maintains (`package-registries` is on for
+   task and run agents in every organization);
+4. its environment's **requests** (the definition's `network` section), each
+   within the organization's **ceiling**, which is empty by default;
+5. access a person **approved** for its task, when an owner lets agents ask
+   (`request_network_access`, decided in Slack or with `bree network
+   requests`).
+
+Each host pattern and port is written by the first source that names it, so
+no two rules tie and a repository can't change how the organization allows a
+host. Rules are hosts, ports and a mode: `inspect` (intercepted HTTPS),
+`passthrough` (TLS by server name) or `http`. A request outside the ceiling
+fails validation, the build and the sandbox's setup; a narrower ceiling takes
+it out of running sandboxes. Every change is written into running sandboxes'
+policies, audited and shown on the activity feed. `bree network effective
+<task>` shows each rule of a sandbox and why it applies: Substrate answers a
+name no rule allows with `NXDOMAIN`, and nothing logs it.
 
 Model API traffic follows the same path. The harness holds a placeholder,
 and the egress gateway injects the organization's API key, so the key never
@@ -421,8 +444,8 @@ human widens the intent or says no.
 - **Owners can watch an organization's activity live** (`GET /api/v0/activity`,
   `bree activity`, and the page at `/activity?org=<organization>`): Slack
   messages and replies, runs and tool calls, tasks, build steps, the git
-  gateway's decisions, each sandbox waking and freezing on Substrate, and
-  extensions: events routed to actors, deliveries with their calls, waits,
+  gateway's decisions, each sandbox waking and freezing on Substrate, network
+  policy changes and agents' requests for access, and extensions: events routed to actors, deliveries with their calls, waits,
   timers and retries, parked actors, and versions waiting, approved and live.
   An Extensions view shows each actor's state and each delivery's calls. Events
   are published where they happen and reach every node. Substrate has no change

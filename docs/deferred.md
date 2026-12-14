@@ -49,6 +49,16 @@ branches and pull requests are modeled.
 | **A user-facing MCP server** offering the task functions (start, list, steer, stop, follow) to people's own agents, authenticated as the person. The CLI does this until then. | After the CLI flow has been used for a while. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
 | **Organizations' tool policy:** allowing or denying tools by agent kind, environment, repository or role, and approval in the conversation before a call. `Bree.Tools.Policy` allows everything until then. | With the proxy. | [0018](decisions/0018-mcp.md) |
 
+## Network access
+
+| What | Why it waits | Details |
+|---|---|---|
+| **Refused names, reported.** Substrate's DNS relay answers a name no rule allows with `NXDOMAIN` and logs nothing. The runner could notice resolution failures and report them; for now `bree network effective` and the agent's `network_policy` tool show what's allowed. | When people can't tell why something failed. | [0033](decisions/0033-network-access.md) |
+| **Private addresses refused by address.** Bree refuses names under private suffixes, but the egress gateway dials whatever a name resolves to, so `*`, a broad wildcard or a name pointing at a private address reaches the gateway's network. Installs restrict that network with a NetworkPolicy until Substrate's policy can deny address ranges. | Substrate support for address ranges, or a first install that allows `*`. | [0033](decisions/0033-network-access.md) |
+| **Protocols beyond HTTP and TLS.** Substrate supports TLS passthrough and nothing else beyond HTTP. A rule's mode is where another protocol would go. | Substrate support, and a team that needs one. | [0033](decisions/0033-network-access.md) |
+| **Building again after the ceiling widens.** A build refused for its requests fails; an owner builds it again (`bree git repos build`) or the next push does. | When it's a nuisance. | [0033](decisions/0033-network-access.md) |
+| **Per-organization limits on requests** (expiry, pending and hourly limits are install config) and **approval in the conversation** where the work was asked for, not only in DMs. | When a team asks. | [0033](decisions/0033-network-access.md) |
+
 ## Before other organizations build on Bree
 
 Tenant isolation in the build path. Each of these touches the [rules](../AGENTS.md#rules).
