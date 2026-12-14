@@ -445,11 +445,23 @@ human widens the intent or says no.
 - Bree can configure Bree through the same platform MCP, under the same policy
   as any other tool. This is how self-improvement turns into actual changes.
 - **Bree discovers what it can do as it needs it**
-  ([ADR 0013](decisions/0013-progressive-disclosure.md)). Its prompt is a map,
-  its tools describe themselves, a capability catalog generated from code
-  answers its questions (`bree_help`), skills hold procedures, and the core
-  leaves one-line hints when a message makes something relevant. It checks the
-  catalog before it says no.
+  ([ADR 0013](decisions/0013-progressive-disclosure.md)). Its prompt is a map
+  with a token budget a test enforces. Its tools describe themselves, and a
+  tool is offered only to the kinds of agent it names and once what it needs
+  (a Slack workspace, network requests turned on) is set up. The capability
+  catalog is generated from code: each tool module's entry, a list of what
+  people do through the CLI and API (a test checks it covers every API
+  route), and procedures. `bree_help` answers an agent's question from it,
+  marking each entry available now, needing setup (with the owner's command),
+  for another kind of agent, or done by people; `GET /api/v0/catalog` and
+  `bree help --json` serve the same catalog. Procedures are also served as
+  skills over MCP, which harnesses don't load from the core until it speaks
+  MCP 2026-07-28. The session prompt tells
+  agents to ask `bree_help` before they say no. The core's MCP server sends
+  instructions saying what the tools cover, and marks a few tools to load
+  upfront, so harnesses that defer MCP tools find the rest by searching.
+  Planned: one-line hints the core adds to a turn when a message makes
+  something relevant, and discovery evals.
 - **Owners can watch an organization's activity live** (`GET /api/v0/activity`,
   `bree activity`, and the page at `/activity?org=<organization>`): Slack
   messages and replies, runs and tool calls, tasks, build steps, the git
