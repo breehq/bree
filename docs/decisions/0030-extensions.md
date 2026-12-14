@@ -57,6 +57,7 @@
 - **Delivery is at least once.** A failed delivery is retried with backoff (about an hour in all). Then the workflow instance is **parked**: later deliveries queue up behind it, up to a bound, and owners are told. An owner can retry it (after a fix) or skip the event. A parked instance never moves on by itself, because a state machine that silently skipped an event is worse than one that stopped. A version whose handlers fail across many instances is paused, and its previous version resumed.
 - **Workflow instances can address each other within their extension:** `workflow_instances.emit` sends an event to another key, creating that instance if asked. It's how a schedule fans out and how an install backfills.
 - **A new version takes over each workflow instance at its next delivery.** A worker refuses state written by a later version of its extension.
+- **Retention:** a done workflow instance is deleted 30 days after it's done. One with nothing to wait for expires after an idle period, and each extension has ceilings on its workflow instances and their state ([0034](0034-workflow-instance-retention.md)).
 
 ### Effects are journaled, so retries don't repeat them
 - During a handler, a worker calls the core for everything it does (protocol, *Actions*). Each call that changes something carries the delivery and its sequence number within the handler, and the core journals it:
