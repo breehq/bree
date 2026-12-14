@@ -165,6 +165,15 @@ What the platform gives us, and what it means for the design:
   agent is light, so it suspends as each turn ends and frees its worker; a
   suspend and a resume each take under a second. A task's agent waits 30
   seconds first, so quick follow-ups find it warm.
+- **Tasks expire, and their sandboxes go with them.** A task ends by itself a
+  day after its pull request is merged or closed, or after 14 days without
+  activity; both periods are organization settings. It never expires while
+  it works. The core then deletes its actor and snapshots, and keeps its
+  record and history, so it can be read but not continued: a message to it
+  is answered with how to start a new task on its branch. Cancelled tasks'
+  sandboxes are deleted too. A sweep job finds what's due, and each deletion
+  holds the agent's claim, so it happens once across nodes
+  ([ADR 0032](decisions/0032-task-expiry.md)).
 - **A request resumes a suspended actor.** Traffic sent through Substrate's
   router wakes a suspended actor and is delivered once it is running. So the
   core doesn't need to resume a session before sending it a message.

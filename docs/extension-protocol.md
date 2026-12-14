@@ -41,7 +41,7 @@ The contract between the core and an extension's workers ([ADR 0030](decisions/0
 - `causation.principal.kind` is `human`, `bree` or `extension`; `member` is false for someone the source names who isn't a member of the organization.
 - `causation.extension` is the extension's name when its actor caused the event (directly, or through a task it started). `hops` counts how many extension-caused steps led here.
 - **Bree's own events** (`source: "bree"`):
-  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed` or `cancelled`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the actor that started the task.
+  - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed`, `cancelled` or `expired`; an expired task also has `reason`: `pull_request_closed` or `inactive`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the actor that started the task.
   - `agent_run.answered` (`run_id`, `name`, `answer`) and `agent_run.failed` (`run_id`, `name`, `error`), as `kind: "agent_run"`.
   - `wait.expired` (`wait`), `timer.fired` (`timer`), `actor.emitted` (`from`: `{type, key}`, `payload`).
   - `slack.interaction`, as `kind: "interaction"`: `button`, `label`, `value`, `person` (`handle`, `name`, `member`, `slack_user`; null when they haven't linked Slack or aren't a member), `slack_user`, `channel`, `ts`, `intent` (`id`, `action`, `arguments`, `used`; null for a button without one), `confirmed`.
@@ -204,7 +204,7 @@ Response: `{"ok": true, "result": ...}` or `{"ok": false, "error": {"code": "...
 | `github.request` | when not GET | `method`, `path` (`/repos/{owner}/{repo}/...`), `body`, `accept` | `status`, `headers`, `body` |
 | `http.request` | when not GET | `method`, `url`, `headers`, `body`, `secret` | `status`, `headers`, `body` |
 | `tasks.start` | yes | `repository`, `instructions`, `title`, `base`, `pull_request`, `environment`, `new`, `tools` (its provenance tools to offer) | `task` (`id`, `status`, `branch`, ...), or `queued` |
-| `tasks.message` | yes | `task_id`, `text` | |
+| `tasks.message` | yes | `task_id`, `text` | `task`; error `conflict` when the task was cancelled or expired (with `task`; start a new one on its branch to carry on) |
 | `tasks.stop`, `tasks.cancel` | yes | `task_id` | |
 | `tasks.get` | no | `task_id` | `task` |
 | `agents.run` | yes | `name`, `instructions`, `context`, `model`, `tools`, `answer_schema`, `repository`, `ref`, `supersede` | `run_id` |
