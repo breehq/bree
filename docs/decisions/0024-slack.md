@@ -18,10 +18,12 @@
   - The CLI takes an app configuration token on stdin. The core calls `apps.manifest.create` with it and doesn't keep it.
   - The client and signing secrets are instance secrets (0012).
   - Slack wants the Request URL verified by hand once, in the app's settings.
+  - When the manifest changes, `bree slack app update` applies it with a new configuration token (`apps.manifest.update`). Each workspace approves new scopes when an owner runs `bree slack connect` again. A call missing a scope fails with an error naming the scope and those two steps.
 - The manifest asks only for what's routed:
-  - **Scopes:** mentions, the four message histories (channels, private channels, DMs, group DMs), `chat:write`, reactions and `users:read`.
+  - **Scopes:** mentions, the four message histories (channels, private channels, DMs, group DMs), `chat:write`, reactions, `users:read`, and `channels:read` and `groups:read` to list channels.
   - **Events:** `app_mention`, the four `message.*` events, `app_uninstalled`, `tokens_revoked` and `user_change`.
   - Interactivity, and token rotation.
+- **Channels by name.** `bree slack channels`, the API and the `slack_channels` tool list the workspace's unarchived channels with `conversations.list`: name, id, whether private, whether Bree is in it. Each core node keeps the list for a few minutes per workspace. A private channel (Bree must be in it to see it) is listed only to a person who is in it too, through the Slack account they linked.
 - Events and button presses arrive on the webhook listener (0017), at `/webhooks/slack/events` and `/webhooks/slack/interactions`.
   - Each request's signature over its timestamp and raw body is checked before anything else.
   - Requests older than 5 minutes are refused.
