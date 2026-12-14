@@ -456,7 +456,8 @@ human widens the intent or says no.
   gateway's decisions, each sandbox waking and freezing on Substrate, network
   policy changes and agents' requests for access, and extensions: events routed to workflow instances, deliveries with their calls, waits,
   timers and retries, parked workflow instances, and versions waiting, approved and live.
-  An Extensions view shows each workflow instance's state and each delivery's calls. Events
+  An Extensions view shows each workflow instance's state and each delivery's calls, and each extension's
+  workflow instances by status and the state they hold against its ceilings. Events
   are published where they happen and reach every node. Substrate has no change
   feed, so while someone follows, the node they're on lists the organization's
   sandboxes a few times a second and reports each change with its exact duration,
@@ -481,6 +482,10 @@ Bree's core stays small; companies program their own workflow with code
   the worker's result applies only while the attempt is current. Effects
   are journaled by delivery and position, so retries don't repeat them.
   Failing deliveries park their workflow instance until an owner acts.
+  One with nothing to wait for expires after an idle period, with a final
+  delivery to keep itself or say a last word, and each extension has
+  ceilings on its workflow instances and their state
+  ([ADR 0034](decisions/0034-workflow-instance-retention.md)).
 - **Workers** are sandboxed processes speaking the protocol over HTTP; the
   TypeScript SDK (`@breehq/extension`, the extensions repository) is first.
   They act only through the core: tasks, short-lived agents for judgments

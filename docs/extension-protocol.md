@@ -53,6 +53,7 @@ Actors were renamed workflow instances. Every `"protocol": 1` is `"protocol": 2`
   - `task.started`, `task.pull_request_opened` (plus `number`, `url`), `task.ended` (`status`: `idle`, `failed`, `cancelled` or `expired`; an expired task also has `reason`: `pull_request_closed` or `inactive`): the payload is the task (`id`, `title`, `status`, `repository`, `branch`, `pull_request`, `pull_request_url`, `result`). In the stream for anyone granted the repository; also delivered directly, as `kind: "task"`, to the workflow instance that started the task.
   - `agent_run.answered` (`run_id`, `name`, `answer`) and `agent_run.failed` (`run_id`, `name`, `error`), as `kind: "agent_run"`.
   - `wait.expired` (`wait`), `timer.fired` (`timer`), `workflow_instance.emitted` (`from`: `{type, key}`, `payload`).
+  - `workflow_instance.idle` (`idle_since`, `idle_days`), as `kind: "idle"`: the final delivery to a workflow instance that has been idle for its period (see *Idle expiry*).
   - `slack.interaction`, as `kind: "interaction"`: `button`, `label`, `value`, `person` (`handle`, `name`, `member`, `slack_user`; null when they haven't linked Slack or aren't a member), `slack_user`, `channel`, `ts`, `intent` (`id`, `action`, `arguments`, `used`; null for a button without one), `confirmed`.
 - **Slack messages** (`source: "slack"`, `type: "message"`, `action`: the subtype or null): the payload is Slack's message event. `resources.channel.id`, and `resources.thread`: `key` (`<channel>:<thread ts or ts>`, the natural workflow instance key), `ts`, and `extension` when an extension's workflow instance owns the thread. Only routed channels, owned threads and listened channels enter the stream.
 - **Schedules** (`source: "schedule"`, `type`: the schedule's id; payload `schedule`, `at`), delivered as `kind: "event"` with `subscription: "schedule:<id>"`.
@@ -70,6 +71,7 @@ Request: `{"protocol": 2}`. Response:
   "workflow_instances": [
     {
       "type": "pull_request",
+      "idle_expiry_days": 90,       // optional, 1 to 365; the organization's default when absent
       "subscriptions": [
         {
           "id": "opened",
@@ -146,7 +148,7 @@ Request: `{"protocol": 2}`. Response:
   "api": "https://core.example/ext/v1",
   "delivery": {
     "id": "...", "attempt": 3, "token": "...", "deadline_ms": 60000,
-    "kind": "event",            // event | wait | timer | wait_expired | emitted | agent_run | installed
+    "kind": "event",            // event | wait | timer | wait_expired | emitted | agent_run | task | interaction | installed | idle
     "subscription": "opened",   // for kind=event
     "wait": null,               // the wait's name, for kind=wait or wait_expired
     "timer": null,              // the timer's name, for kind=timer
@@ -182,9 +184,24 @@ Response:
 ```
 
 - `kind` says why the workflow instance is called: `event` (a subscription matched, `subscription` names it; schedule ticks too, as `schedule:<id>` with an event of source `schedule`), `wait` (the named wait matched), `wait_expired` and `timer` (event types `wait.expired` and `timer.fired`), `emitted` (another workflow instance's `workflow_instances.emit`: event type `workflow_instance.emitted`, payload `from` and `payload`), `agent_run` (event type `agent_run.answered` with `run_id`, `name`, `answer`, or `agent_run.failed` with `error`).
+- `kind: "idle"` is the final delivery before an idle workflow instance ends (event type `workflow_instance.idle`); see *Idle expiry*.
 - A wait or timer with an existing name replaces it.
 - A wait is matched from the delivery's event onward (by `seq`), so an event that arrived during the handler is still caught.
 - When the workflow instance's lease has moved on (the deadline passed and another attempt began), the result is discarded.
+
+### Idle expiry
+
+- A workflow instance is **idle** while it has no pending delivery, no wait, no timer and no live lease, and isn't parked. It's idle from its last delivery (or from an owner unparking it).
+- Its **period** is its type's `idle_expiry_days` from the manifest, 1 to 365, which an owner approves ("keeps idle pull_request workflow instances for 90 days"), or else the organization's default (`idle_expiry_days` in the extension settings, 30 unless an owner changed it).
+- Once idle for its period, it gets **one** delivery of `kind: "idle"`, whose event is `{"source": "bree", "type": "workflow_instance.idle", "payload": {"idle_since": "...", "idle_days": 30}}`. Whichever node sees it first queues it, once.
+- To stay, the handler returns a wait or a timer. Otherwise, once the result is applied and nothing else is queued for the workflow instance, it's **done**, with any state the handler returned. A failed idle delivery is retried and parks like any other. A handler may also return `done: true`.
+- A worker without a handler for `idle` answers with an empty result, and the workflow instance ends.
+- Done workflow instances are deleted 30 days after they're done.
+
+### Ceilings
+
+- Each extension may have at most `max_workflow_instances` live (not done) workflow instances, 10,000 by default, holding at most `max_state_bytes` of state in all, 100 MB by default. Owners change both per extension.
+- At 100% of either, a starter that would create a workflow instance is refused: the event isn't delivered, and `workflow_instances.emit` with `create: true` answers `limited` with the reason. Existing workflow instances, and a schedule's own workflow instance, keep working. Owners are warned at 80%.
 
 ## Tool calls: `POST /tool`
 
