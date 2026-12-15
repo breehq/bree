@@ -50,6 +50,7 @@ branches and pull requests are modeled.
 | **Constraints on tool arguments and rate limits** in the tool policy. Rules decide by tool and context. | When a team needs a tool allowed only for some arguments, or limited. | [0018](decisions/0018-mcp.md) |
 | **MCP servers per repository,** offered only to agents working there. A rule limited to repositories does it today. | When rules for that get unwieldy. | [0018](decisions/0018-mcp.md) |
 | **Knowing a person-authorized server's tools before anyone links.** Its tools are listed once someone has linked and listed them. | When it confuses people. | [0018](decisions/0018-mcp.md) |
+| **Keepalives while a tool call waits for approval.** The egress tunnel closes a connection idle for 5 minutes, so a longer wait can be cut; the retry then attaches to the same approval, but the agent waits again. The core's MCP endpoint answering with SSE and sending progress would keep it open. | When asks routinely wait longer than 5 minutes. | [0018](decisions/0018-mcp.md) |
 | **A proxy of its own for MCP calls,** out of the core's request path. A call waiting for approval holds a request to the core open for up to its timeout. | Volume, streaming results, or long waits that strain the core. | [0018](decisions/0018-mcp.md) |
 | **A user-facing MCP server** offering the task functions (start, list, steer, stop, follow) to people's own agents, authenticated as the person. The CLI does this until then. | After the CLI flow has been used for a while. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
 
