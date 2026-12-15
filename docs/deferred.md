@@ -15,10 +15,11 @@ branches and pull requests are modeled.
 | What | Why it waits | Details |
 |---|---|---|
 | **Commits by Bree itself.** Its own turns can push with its app, but have no commit identity yet (the app's bot account's noreply address), so git refuses their commits. | The first scheduled or self-started work. | [0017](decisions/0017-git-providers.md) |
-| **Losing access.** When an app is uninstalled or loses a repository, the webhook is verified and logged, but connections and repositories aren't updated. | Before anyone but us connects an installation. | [0017](decisions/0017-git-providers.md) |
 | **Building on push,** so a branch's environment is warm before anyone asks, with results as checks. | After pull requests from tasks are in use. | [0017](decisions/0017-git-providers.md) |
 | **Closing a run that never ends.** A message the agent takes in after reporting idle for the work it answered would open a run that never closes. Adapters answer at insertion, before the work, so it doesn't happen today. | When it's seen. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
 | **Narrower tokens for a person's own agent:** task scopes only, short-lived. | With the user-facing MCP server. | [0020](decisions/0020-acp-bridge-runs-direct-tasks.md) |
+| **More GitHub triggers:** assigning an issue to Bree, labels, review requests. Only mentions start a conversation. | When a team asks. | [0036](decisions/0036-github-conversations.md) |
+| **Deleted GitHub comments** keep their text in the conversation. | When it matters to someone. | [0036](decisions/0036-github-conversations.md) |
 | **Pull requests from forks.** A task can't start on one; Bree works only on its repository's own branches. | Until a team asks; it needs a push target Bree may not have. | [0019](decisions/0019-tasks-repositories-environments.md) |
 | **Who may see a task from another conversation** beyond being able to read its repository. | Information-flow labels. | [0019](decisions/0019-tasks-repositories-environments.md) |
 | **Builder image names by repository.** Images are named `orgs/<org>/environments/<name>`, so two repositories' environments with the same name share a name (images are pulled by digest, so they never mix). | Before image retention. | [0019](decisions/0019-tasks-repositories-environments.md) |
@@ -56,8 +57,7 @@ branches and pull requests are modeled.
 
 | What | Why it waits | Details |
 |---|---|---|
-| **Approval in the conversation** where the work was asked for (the Slack thread, the GitHub or Linear conversation), not only in direct messages. | When a team asks, or with GitHub and Linear surfaces. | [0035](decisions/0035-approvals.md) |
-| **A web page per Bree session** listing and deciding its pending approvals, linked from GitHub and Linear conversations. Approvals carry their task and conversation for it. | With GitHub and Linear conversations. | [0035](decisions/0035-approvals.md) |
+| **Approval in the conversation** where the work was asked for (the Slack thread), not only in direct messages. GitHub conversations link to the conversation page instead, since a repository may be public. | When a team asks. | [0035](decisions/0035-approvals.md) |
 | **Per-organization expiry and limits** for approvals. Tool calls take their rule's timeout; network requests' limits are install config. | When a team asks. | [0035](decisions/0035-approvals.md) |
 
 ## Network access
