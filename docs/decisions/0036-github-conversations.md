@@ -63,14 +63,17 @@
 - **Bree posts as its app**, with an installation token narrowed to the repository and to the issue and pull request permissions. The work a person asks for still runs as them: pushes and pull requests use their token (0017).
 - **The front agent writes plain Markdown.**
   - Team mentions (`@org/team`) and mentions of Bree itself are neutralized, so a reply can't ping a team or mention Bree.
-  - Text past GitHub's limit of 65,536 characters is cut, closing an open code block, with a note.
-- **A mention gets a 👀 reaction when it's taken in.** The reaction comes off once the reply is posted. A mention that fails gets a 😕 reaction and a comment saying why, in the words 0024 uses for owners' fixes (`bree orgs retry`, `bree secrets set …`).
-- **Each run's reply is posted once, as a new comment, when the run ends** (`github_posts`, claimed and abandoned as `slack_posts` are). A reply to a review comment goes in that review thread. Anything else is a comment on the issue or pull request.
-- **Each task started from the thread has one status comment,** edited as the task changes, at most once every few seconds. It shows:
-  - the status, the branch and the pull request;
+- **A mention gets a 👀 reaction when it's taken in.** The reaction comes off once its comment is posted. A mention that fails gets a 😕 reaction, and its comment says why, in the words 0024 uses for owners' fixes (`bree orgs retry`, `bree secrets set …`).
+- **Each mention gets one comment from Bree, edited through its life** (`github_posts`, claimed and abandoned as `slack_posts` are). It's created when the front agent's run for the mention ends. A mention in a review comment is answered in that review thread; anything else is answered on the issue or pull request. A new mention gets a new comment.
+- **The comment shows the front agent's latest reply to the mention, then a status block for each task the mention started or continued,** edited at most once every few seconds. Each block shows:
+  - the task's status, its branch and its pull request;
   - what the task waits for: its build, its workspace, or a person's approval;
   - how to follow it (`bree tasks show <task>`);
   - a link to the conversation's page.
+- **A task's outcome, relayed back to the front agent, replaces the reply above its block.** A run belongs to the mention whose message it took in; a run that took in only relayed outcomes belongs to the mention whose comment shows those tasks.
+- **A task continued from a later mention moves to that mention's comment.** The earlier comment keeps one line pointing to the later one.
+- **GitHub doesn't notify anyone of an edit.** When a task's outcome replaces a reply more than two minutes old, Bree also posts a short comment that mentions the person who asked, says how the task ended, and links to the edited comment.
+- **Text past GitHub's limit of 65,536 characters is cut from the reply**, closing an open code block, with a note. Status blocks stay whole.
 
 ### A page per conversation
 - **`/conversations/<id>` on the core's web server** shows a conversation:
@@ -93,7 +96,7 @@
 ## Consequences
 - A team can ask Bree for work where the work is discussed: on the issue, or on the pull request it should change. Only people who can push to the repository can ask, and Bree acts as them.
 - People outside the team can't make Bree act or post, even on a public repository.
-- People see a task's progress in one comment that changes, not a stream of new ones.
+- People see one comment per request, which changes as the work moves, and one more when long work ends.
 - Approvals have a page that every surface can link to. Linear can use it too.
 - **Not built yet:**
   - Assigning an issue to Bree, labels and review requests as triggers.
