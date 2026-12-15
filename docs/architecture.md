@@ -81,6 +81,10 @@ component that holds credentials.
   silence.
   Slack's is built ([ADR 0024](decisions/0024-slack.md)): one app per
   install, a workspace per organization, and a thread as a conversation.
+  GitHub's is built too ([ADR 0036](decisions/0036-github-conversations.md)):
+  a mention of Bree's app in an issue or pull request, by someone with write
+  access whose account is linked, makes that issue or pull request a
+  conversation. Anyone else gets no reply.
 - **Conversations and routing.** A conversation is a thread on a surface. The
   router decides, in code, whether a message starts a session, continues one,
   answers an approval or should be ignored.
@@ -381,7 +385,9 @@ the same record (what's asked, the context, who may decide, the expiry, and
 the task and conversation they belong to), the same Slack prompt and message
 edits, the same API (`/approvals`) and CLI (`bree approvals`), and the same
 expiry sweep. Each kind decides who may choose which option and what deciding
-does.
+does. Each conversation has a page (`/conversations/<id>`) listing its tasks
+and pending approvals, where people decide them; surfaces that can't carry a
+prompt, such as GitHub, link to it.
 
 Model API traffic follows the same path. The harness holds a placeholder,
 and the egress gateway injects the organization's API key, so the key never
