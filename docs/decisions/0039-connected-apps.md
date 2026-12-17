@@ -1,6 +1,6 @@
 # 0039: Connected apps bring their own people
 
-**Status:** Proposed, 2026-12-16. Amends 0011 (people who aren't members) and 0018 (tools that ask by default). Builds on 0003 (credentials never in the sandbox), 0008 (front agents), 0009 (organizations are tenants), 0012 (secrets) and 0035 (approvals). Goes with 0040 (agent profiles, proposed).
+**Status:** Proposed, 2026-12-16. Amends 0011 (a new kind of sign-in, and people who aren't members) and 0018 (tools that ask by default). Builds on 0003 (credentials never in the sandbox), 0008 (front agents), 0009 (organizations are tenants), 0012 (secrets) and 0035 (approvals). Goes with 0040 (agent profiles, proposed).
 
 ## Context
 - A company wants Bree inside its own product: a panel on a record's page where the signed-in person asks questions, and where Bree may have posted first. The app has already authenticated that person and knows what they may see.
@@ -20,13 +20,13 @@
 ### An app with tenants of its own
 - **Each of the app's tenants is a Bree organization.** Organizations already separate data, policy, secrets, audit and sandboxes (0009, 0012), so one tenant's conversations can't reach another's. A tenant field inside one organization would rest on every query remembering it.
 - **An instance admin connects an app that serves several organizations;** each organization's owner turns it on and lists its tools. The registration belongs to the instance and holds no tenant's data; what an organization turned on is its own. Tenants can differ in what their agents may do.
-- **The assertion names the organization,** and the exchange is refused unless the app is on there. The same person in two tenants is two guests, with nothing shared.
+- **The assertion names the organization,** and the exchange is refused unless the app is on there. The same person in two tenants is one user with a principal in each, and the tenants share nothing else.
 - **Who gets access is the app's decision.** Requests, approvals, plans and roles stay in the app. A person or tenant it hasn't let in never gets an assertion.
 
 ### Vouching for a person
 - **The app's backend exchanges an assertion for an access token** (`POST /apps/token`, RFC 8693). The assertion is a JWT the app signs, good for one use and at most 5 minutes. It carries:
   - the app, Bree as its audience, and the organization;
-  - `sub`: the app's own stable id for the person, with a display name;
+  - `sub`: the app's own stable id for the person, with a display name and, if the app has verified it, their email;
   - `resource`: the record and the audience, which together name the conversation;
   - the profile a new conversation starts with, from those registered;
   - a **delegated credential**: an access token for the app's MCP server, issued by the app for this person, this resource and these tools.
@@ -34,8 +34,11 @@
 - **It stays on the app's backend,** which relays messages and events. A browser never holds it. So Bree trusts the app to send only what the person said and decided, as it already trusts the app to say who they are. The audit trail records that a message or a decision came through the app.
 
 ### Who the person is to Bree
-- **A human principal with a new role, `guest`,** found by the app and the app's id for them, and created the first time. Under 0011 every human principal is an owner or a member; this adds a third that is neither, so whatever lists or counts members leaves guests out. They have no CLI, no Slack, no tasks, and no conversations but the ones the app opens for them.
-- **Never matched by email** to a member, for the reason Slack linking isn't. A person who is both may link the two by proving both.
+- **The same person as everywhere else.** The app is one more sign-in identity (0011), beside GitHub and OIDC: the provider is `app:<name>`, the subject is the app's id for them. Someone who uses Bree in Slack, the CLI and the app is one user, and the audit trail shows one person.
+- **Linking takes one step, once.** The app's page offers it: they sign in to Bree the way they already do, and the app's identity joins that user. Until then, or if they have no other sign-in, the app's identity has a user of its own, and linking later merges the two.
+- **An instance admin may let an app link by email,** for domains the company owns and emails the app has verified. Then nobody links by hand. It's off by default: an app that could claim any email could become anyone, which is why Slack linking never matches by email (0024). It takes an instance admin because users belong to the whole install.
+- **Someone who isn't a member of the organization can still use the app's conversations there.** Their principal has a user and no role. This amends 0011, where every human principal is an owner or a member. Having no role opens nothing else, and whatever looks up or lists members has to leave them out. If they're invited later, the same principal gets a role.
+- **How they came in limits what they can do.** The app's token opens the app's conversation and nothing more, even for an owner, and being an owner in Bree adds nothing to what they may do in the app.
 
 ### Acting as the person
 - **Tool calls use the delegated credential** of the person the agent acts for: the sender of the latest message it took in. This is a new way for the core to authenticate to an MCP server, `app`, beside `none`, `secret` and `person`. The core seals the credential, sends it only to that app's server, and deletes it when it expires.

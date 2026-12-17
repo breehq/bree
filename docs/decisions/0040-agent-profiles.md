@@ -28,7 +28,7 @@ Today's front agent becomes the built-in profile `bree`, which delegates. Nothin
 3. **What the core adds for this agent today:** network access, and credentials when it has any. The network part is left out where its tools aren't offered, as in an app's conversation (0039).
 
 - **The whole prompt is held to 1,500 tokens with a profile,** up from 720: all three parts, with the procedures' lines and an organization's addition (below) counted in the second. A role needs more words than the built-in one, which keeps its own budget. Anything longer is a procedure.
-- **The rest of what the agent reads follows the profile too.** The tool gateway's instructions name repositories, tasks and pull requests to everyone today, and `bree_help` answers with `bree` commands. An agent that doesn't delegate hears about neither, and a guest is told who to ask, not what to run.
+- **The rest of what the agent reads follows the profile too.** The tool gateway's instructions name repositories, tasks and pull requests to everyone today, and `bree_help` answers with `bree` commands. An agent that doesn't delegate hears about neither, and someone who isn't a member is told who to ask, not what to run.
 - **A profile that doesn't delegate replaces the harness's prompt;** one that does keeps it, as now.
 - **The standing part can't be edited or left out,** but it's still only guidance. What keeps a bad profile harmless is what keeps a bad model harmless: the tool policy, the person's own access and the approvals (rule 3).
 
