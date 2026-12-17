@@ -7,7 +7,9 @@
 /builder/
 /infra/
 /extensions/
-/site/
+
+# Additional repos to clone, for this checkout only
+/config/repos.local.yml
 
 .env
 .env.local

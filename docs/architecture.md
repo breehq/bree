@@ -632,7 +632,7 @@ Planned, created when their first code lands:
 | `bree-skills` | First-party skills and playbooks shipped to organizations |
 | `bree-site` | bree.bot website and public docs |
 
-`config/repos.yml` is the manifest, and `bin/bootstrap` clones what it lists.
+`config/repos.yml` is the manifest, and `bin/bootstrap` clones what it lists. `bree-site` is private, so it isn't in the manifest; repos like it go in an optional, gitignored `config/repos.local.yml`.
 See [decision 0005](decisions/0005-repository-boundaries.md) for where the boundaries are and why.
 
 The protocol between the core and the runner crosses a repository boundary, so
