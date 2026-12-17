@@ -1,4 +1,6 @@
 # Repositories that make up Bree. bin/bootstrap clones each into <path>/ at the root of this repo.
+# Every repo here is public. List private or personal ones in config/repos.local.yml (gitignored, same format),
+# and ignore their paths in .git/info/exclude.
 #
 # Fields:
 #   name         short identifier
@@ -47,8 +49,3 @@ repos:
     repo: breehq/bree-extensions
     path: extensions
     description: Extensions SDK (@breehq/extension, @breehq/github), reference extensions and the extensions-repository template (TypeScript)
-
-  - name: site
-    repo: breehq/bree-site
-    path: site
-    description: The bree.bot website and public docs (Astro and Starlight, on a Cloudflare Worker)

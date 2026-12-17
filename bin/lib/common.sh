@@ -1,6 +1,7 @@
 # Sourced by bin/* scripts.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MANIFEST="$ROOT/config/repos.yml"
+LOCAL_MANIFEST="$ROOT/config/repos.local.yml"
 
 say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
@@ -10,8 +11,13 @@ die()  { printf '\033[1;31m[fail]\033[0m %s\n' "$*" >&2; exit 1; }
 # Empty ref is "-" so `read` doesn't collapse the field.
 manifest_rows() {
   [ -f "$MANIFEST" ] || die "manifest not found: $MANIFEST"
+  read_manifest "$MANIFEST"
+  if [ -f "$LOCAL_MANIFEST" ]; then read_manifest "$LOCAL_MANIFEST"; fi
+}
+
+read_manifest() {
   if command -v yq >/dev/null 2>&1; then
-    yq -r '.repos[] | [.name, .repo, .path, (.ref // "-"), (.optional // false)] | @tsv' "$MANIFEST"
+    yq -r '.repos[] | [.name, .repo, .path, (.ref // "-"), (.optional // false)] | @tsv' "$1"
     return
   fi
   awk '
@@ -37,7 +43,7 @@ manifest_rows() {
       }
     }
     END { flush() }
-  ' "$MANIFEST"
+  ' "$1"
 }
 
 is_dirty() {
@@ -56,5 +62,5 @@ repo_dir() {
   while IFS=$'\t' read -r name repo path ref optional; do
     [ "$name" = "$1" ] && { echo "$ROOT/$path"; return; }
   done < <(manifest_rows)
-  die "no repo named $1 in $MANIFEST"
+  die "no repo named $1 in config/repos.yml or config/repos.local.yml"
 }

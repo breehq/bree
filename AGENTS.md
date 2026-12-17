@@ -37,7 +37,9 @@ into a gitignored directory here:
   (`@breehq/extension`, `@breehq/github`), reference extensions and the template
   for an organization's extensions repository (ADR 0030)
 - `docs/`: vision, architecture and decisions, for the whole system
-- `config/repos.yml`: the manifest of project repos
+- `config/repos.yml`: the manifest of project repos, all public.
+  `config/repos.local.yml` (optional, gitignored, same format) adds repos for
+  one checkout, such as private ones
 - `bin/`: `bootstrap` (clone what's missing), `sync` (fast-forward clean
   default branches), `doctor` (check tools, auth and repos), `dev` (the
   local cluster)
@@ -113,7 +115,8 @@ organization secret and add with `--auth secret --secret <name>`.
 1. **Know which repo you're in.** `cd` into the project before running `git`.
    Commits and PRs go to that project's origin, never to the home repo.
 2. **The manifest is the list.** To add or remove a project, edit
-   `config/repos.yml` and `.gitignore` together, and never hardcode project
+   `config/repos.yml` and `.gitignore` together (for a local one,
+   `config/repos.local.yml` and `.git/info/exclude`), and never hardcode project
    paths in scripts. `bin/doctor` checks that every path is ignored.
 3. **Cross-repo changes ship as linked PRs**, one per repo, each linking the
    others. A protocol change between the core and the runner must keep a

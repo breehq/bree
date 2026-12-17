@@ -25,7 +25,7 @@ while IFS=$'\t' read -r name repo path ref optional; do
   fi
 
   target="$ROOT/$path"
-  git -C "$ROOT" check-ignore -q "$path/" || die "$path/ is not gitignored in the home repo; add it to .gitignore"
+  git -C "$ROOT" check-ignore -q "$path/" || die "$path/ is not gitignored in the home repo; add it to .gitignore, or to .git/info/exclude if it is in config/repos.local.yml"
 
   if [ ! -d "$target/.git" ]; then
     say "clone $repo → $path"
