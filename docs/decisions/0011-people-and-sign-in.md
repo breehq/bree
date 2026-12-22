@@ -1,6 +1,6 @@
 # 0011: People, sign-in and onboarding
 
-**Status:** Accepted, 2026-11-26. Amended 2026-12-06: GitHub sign-in goes through the install's GitHub App, which the setup code creates. Amended 2026-12-07: invitations have links, which Bree can send in Slack.
+**Status:** Accepted, 2026-11-26. Amended 2026-12-06: GitHub sign-in goes through the install's GitHub App, which the setup code creates. Amended 2026-12-07: invitations have links, which Bree can send in Slack. Amendment proposed 2026-12-22: people a connected app vouches for ([0039](0039-connected-apps.md)).
 
 ## Context
 - Bree is for whole teams. PMs, designers and support people talk to it in Slack and Linear, and many of them have no GitHub account.
@@ -14,7 +14,7 @@
 **Model:**
 - **User.** A person, global to the install, outside every organization. A user is a name and their verified email addresses. A user can't act until they're a member of an organization.
 - **Sign-in identity.** A provider plus that provider's user id, linked to one user. GitHub is the first provider, and generic OIDC (covering Google, Okta, Entra and Slack) follows. A user can have several identities. Providers plug in without changing the model.
-- **Membership.** A human principal in an organization belongs to exactly one user. It has a role: `owner` or `member`. Bree's own principal has no user.
+- **Membership.** A human principal in an organization belongs to exactly one user. It has a role: `owner` or `member`. Bree's own principal has no user. A human principal without a role isn't a member: it's someone a connected app vouched for ([0039](0039-connected-apps.md)), who can use that app's conversations and nothing else.
 - **Instance admin.** A user who may create organizations on this install.
 - **An organization doesn't need GitHub.** Connecting GitHub, Slack or Linear is a later and separate step (a connection, ADR 0009).
 
@@ -28,7 +28,8 @@
 
 **Signing up is closed by default.** A new person gets a user only when one of these is true:
 - they present the install's **setup code**, which makes them an instance admin; or
-- one of their verified emails has a pending **invitation**.
+- one of their verified emails has a pending **invitation**; or
+- a connected app an owner turned on vouches for them ([0039](0039-connected-apps.md)). That user can't sign in to Bree, and being invited later gives the same principal its role.
 
 Otherwise, sign-in stops with "you need an invitation". An install can't be joined by anyone who merely has a GitHub account.
 

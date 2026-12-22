@@ -48,7 +48,7 @@
 - **Tools ask unless the owner listed them as running without asking.** This amends 0018, where a registered server's tools all run until the tool policy restricts them. The list is the owner's, not the server's own read-only marking, which is an untrusted description like the rest of what it says about itself. The app shows the approval in its own page, through the approvals API (0035).
 
 ### Working before anyone is there
-- **The app opens the conversation as itself,** once an owner has listed the tools for it: an assertion with no person, and a delegated credential for an identity of the app's own. The agent gets only those tools.
+- **The app opens the conversation as itself,** once an owner has listed the tools for it: an assertion with no person, and a delegated credential for an identity of the app's own. The agent can use only those tools until a person arrives. Its list shows the others too, since a harness may read the list once per session; calling one is refused.
 - **Nothing asks, because nobody is there to answer.** The listed tools run; one the tool policy would ask about is refused, rather than sent to an owner who may not see the conversation.
 - **It acts for the app's principal** (a new kind, `app`, beside `human`, `bree` and `extension`), not Bree's. The app started the work and its permissions bound it, so the audit trail should name it; Bree's own principal has no identity in the app to act with.
 - **What it writes is the conversation's first message.** When a person arrives, the agent acts for them, and the app's credential is no longer used for that conversation unless the app sends again.
