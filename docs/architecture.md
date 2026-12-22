@@ -85,6 +85,10 @@ component that holds credentials.
   a mention of Bree's app in an issue or pull request, by someone with write
   access whose account is linked, makes that issue or pull request a
   conversation. Anyone else gets no reply.
+  A **connected app** ([ADR 0039](decisions/0039-connected-apps.md), proposed)
+  is a surface a company builds into its own product: its backend signs an
+  assertion for the person on a page, and exchanges it for a token that opens
+  one conversation for at most 15 minutes.
 - **Conversations and routing.** A conversation is a thread on a surface. The
   router decides, in code, whether a message starts a session, continues one,
   answers an approval or should be ignored.
@@ -124,7 +128,11 @@ storage and resumes onto any free worker.
 
 **Agents ([ADR 0008](decisions/0008-front-agents-and-task-agents.md)):** a
 **front agent** talks to the people in a conversation and delegates through the
-core. A **task agent** does one task in its **workspace**: the sandbox holding the
+core. What one is for comes from its **profile**: instructions, procedures and
+the tools it's narrowed to, published as versions that don't change. A profile
+grants nothing, and one that doesn't delegate gets no task or repository tools
+([ADR 0040](decisions/0040-agent-profiles.md), proposed). A **task agent** does
+one task in its **workspace**: the sandbox holding the
 repository and the application environment. Every task works in one of the
 organization's repositories, from a branch or pull request, and continuing work
 goes to the task that already has its context
@@ -319,10 +327,10 @@ Destinations:
    egress gateway injects. So the core knows which session is calling, and
    the sandbox holds no secret. It serves Bree's own tools, extensions' tools,
    and the tools of MCP servers the organization registered, through a proxy
-   that adds each server's credential (an organization secret, or the OAuth
-   authorization of the person the agent acts for) and marks every result as
-   untrusted data. All of them pass one policy and one audit
-   ([ADR 0018](decisions/0018-mcp.md)).
+   that adds each server's credential (an organization secret, the OAuth
+   authorization of the person the agent acts for, or what a connected app
+   delegated for them) and marks every result as untrusted data. All of them
+   pass one policy and one audit ([ADR 0018](decisions/0018-mcp.md)).
 2. **Git:** through Bree's git gateway, `bree-gitgw` ([ADR 0017](decisions/0017-git-providers.md)).
    A workspace's `origin` is the gateway, which asks the core per request and
    pushes as the person the agent acts for, at the branches the repository allows.
@@ -377,7 +385,10 @@ tool pattern first, then the number of conditions); on a tie `deny` beats
 organization's decides: `all` (the default), `none` or `listed`. A denied tool
 isn't listed. An `ask` call waits, up to its rule's timeout (ten minutes by
 default), for the person the agent acts for (or owners) to approve it once or
-for the session; no answer declines it.
+for the session; no answer declines it. In a connected app's conversation the
+agent gets only the tools an owner listed for the app, each asks unless listed
+as running without asking, and rules can only make that stricter
+([ADR 0039](decisions/0039-connected-apps.md), proposed).
 
 **Approvals are one mechanism** ([ADR 0035](decisions/0035-approvals.md)):
 tool-call asks, network requests and extension versions are approvals with
@@ -414,6 +425,11 @@ agreement with a vendor.
 - **Bree**: the organization's own agent identity on each surface: a Slack app,
   a GitHub App installation, a Linear agent. Bree uses it for autonomous work,
   and wherever a surface requires a bot actor.
+- **Someone a connected app vouches for**: a human principal without a role,
+  unless they're also a member. They can use that app's conversations and
+  nothing else ([ADR 0039](decisions/0039-connected-apps.md), proposed).
+- **Connected app**: the app itself, when it starts work before anyone is
+  there, with tools an owner listed for that.
 - **Platform agent**: an external agent that uses Bree's API or MCP on behalf
   of a member, with an API credential scoped to that member.
 
@@ -449,6 +465,9 @@ it. So:
   resource's visibility, the read needs the principal's explicit approval
   ("this will expose `acme/payroll` to #eng"). When in doubt, it is denied.
 - A DM with Bree is a session whose audience is one person.
+- A connected app's conversation has the audience the app names: members can't
+  read it, and owners see that it exists, who acted and which tools ran, not
+  its text ([ADR 0039](decisions/0039-connected-apps.md), proposed).
 
 The details are still open. The rule that we fail closed is not.
 

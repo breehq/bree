@@ -1,6 +1,6 @@
 # 0013: Bree discovers what it can do, as it needs it
 
-**Status:** Accepted, 2026-11-26. Amended 2026-12-14: the catalog, `bree_help` and harness tool search, as built; skills over MCP removed. Amended 2026-12-15: the instructions and the catalog name the organization's MCP servers.
+**Status:** Accepted, 2026-11-26. Amended 2026-12-14: the catalog, `bree_help` and harness tool search, as built; skills over MCP removed. Amended 2026-12-15: the instructions and the catalog name the organization's MCP servers. Amendment proposed 2026-12-22: front agents with a profile ([0040](0040-agent-profiles.md)).
 
 ## Context
 - Two failures pull in opposite directions:
@@ -12,7 +12,7 @@
 ## Decision
 **Bree's self-knowledge is layered. Each layer is small, and points to the next.**
 
-1. **The prompt is a map, not a manual.** Session instructions carry only who Bree is, its standing rules, what kind of agent it is, and where to look next. A test holds each kind's prompt to a token budget. A capability doesn't earn space there; a pointer to it might.
+1. **The prompt is a map, not a manual.** Session instructions carry only who Bree is, its standing rules, what kind of agent it is, and where to look next. A test holds each kind's prompt to a token budget. A capability doesn't earn space there; a pointer to it might. A front agent with a profile ([0040](0040-agent-profiles.md)) has a budget of 1,500 tokens instead of 720, checked when the profile is published: a role takes more words than a map.
 2. **Tools describe themselves.** The core's MCP tools are the main surface. Each one's name and description say what it does and when to use it. An agent sees only the tools that apply to it: those offered to its kind, whose requirements its organization has met (a tool's catalog entry names them, below), and that its policy allows.
 3. **One capability catalog, generated from code.** Every capability has a short entry: what it does, when to use it, what it needs, and how to set that up.
    - **Tools give their own entries.** `Bree.Tools.Tool.catalog/0` is a required callback: the section, when to use it, keywords, what it needs (`Bree.Catalog.Requirement`: a Slack workspace, a git connection, a repository, network requests turned on), whether it loads upfront, and the CLI commands and API routes people use for the same thing. What it does is its description, so the two can't drift. A requirement gates the tool: it's offered only once the requirement is met, so the tool list and the catalog never disagree.
@@ -21,10 +21,12 @@
    - **The organization's MCP servers** (ADR 0018) are entries too, one per server, made when they're read (`Bree.Catalog.entries_for/1`): what it's for is the owner's description, and its name and its tools' names are keywords, so "can you do this in Linear?" finds it. Its status is the caller's: available, with its tools' names; needs setup when it acts as each person and the person the agent works for hasn't linked (`bree mcp link <server>`); not available when the tool policy denies all its tools or nobody is directing the agent's work; or for another kind of agent.
    - It is the source for `GET /api/v0/catalog`, `bree help --json [question]` (and `bree help "<question>"` for people), and `bree_help`.
 4. **`bree_help` answers questions from the catalog.** Every kind of agent has it. It takes a question ("can I open a pull request?", "how do I watch a task?") and returns only the matching entries, each marked for the caller: **available** now; **needs setup**, with what's missing and the command an owner runs; **for another kind of agent**, with how to get it done (a front agent starts a task; a task agent says so in its summary); or **done by people**, with the `bree` command. Search is exact names first, then a section's name returns the section, then keywords with light stemming over titles, descriptions and each entry's keywords. No embeddings and no model in the core (rule 1). A question that matches nothing gets the index of sections.
-5. **Procedures are written as skills.** Multi-step know-how lives in the core, one directory each under `priv/skills/<name>/` (`SKILL.md` and supporting files): writing an extension (its reference is the extension guide), changing an environment definition, requesting network access. Agents get them through `bree_help`, as `procedure` entries with their steps. A supporting file an agent needs has a tool of its own, such as `extension_guide`.
+5. **Procedures are written as skills.** Multi-step know-how lives in the core, one directory each under `priv/skills/<name>/` (`SKILL.md` and supporting files): writing an extension (its reference is the extension guide), changing an environment definition, requesting network access. Agents get them through `bree_help`, as `procedure` entries with their steps. A supporting file an agent needs has a tool of its own, such as `extension_guide`. A profile brings procedures of its own ([0040](0040-agent-profiles.md)), kept with its version and read the same way, by that profile's agents alone.
 6. **The core leaves breadcrumbs in the moment.** When a turn's context makes something relevant, the core adds a one-line hint to the turn's framing, chosen in code. For example: a person mentions a pull request, and the organization has no GitHub connection; or a task finished, and its result is waiting. The hint names the tool or skill to use. It isn't a rule: rules stay in code (rule 3). Not built yet.
 
 **Bree checks before it says no.** Every kind of agent's session instructions say: before telling anyone it can't do something, or when unsure how, ask `bree_help`. If it's possible but missing something, it says what's missing and how to get it, rather than refusing.
+
+**An agent that doesn't delegate hears only what it can use** ([0040](0040-agent-profiles.md)). Its tools, the server's instructions and `bree_help` leave out repositories, tasks and `bree` commands, and it tells people whom to ask rather than what to run.
 
 ### Harness tool search
 We rely on the harnesses' own deferred MCP tool loading; we don't build dynamic tool calling of our own. The core helps it find the right tools:
@@ -64,5 +66,5 @@ Read from the pinned sources (Claude Code 2.1.332, `@agentclientprotocol/claude-
 - **Open:**
   - Discovery evals: a scenario per capability where someone asks for it in their own words.
   - Retrieval for the catalog search if keywords stop being enough.
-  - How organizations add catalog entries and procedures of their own; `bree-skills` as a repository when procedures outgrow the core.
+  - How organizations add catalog entries of their own, and procedures outside a profile ([0040](0040-agent-profiles.md) covers those in one); `bree-skills` as a repository when procedures outgrow the core.
   - The catalog endpoint needs sign-in; an agent setting up a new install can't read it before it has an organization.
