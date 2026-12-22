@@ -128,7 +128,11 @@ storage and resumes onto any free worker.
 
 **Agents ([ADR 0008](decisions/0008-front-agents-and-task-agents.md)):** a
 **front agent** talks to the people in a conversation and delegates through the
-core. A **task agent** does one task in its **workspace**: the sandbox holding the
+core. What one is for comes from its **profile**: instructions, procedures and
+the tools it's narrowed to, published as versions that don't change. A profile
+grants nothing, and one that doesn't delegate gets no task or repository tools
+([ADR 0040](decisions/0040-agent-profiles.md), proposed). A **task agent** does
+one task in its **workspace**: the sandbox holding the
 repository and the application environment. Every task works in one of the
 organization's repositories, from a branch or pull request, and continuing work
 goes to the task that already has its context
