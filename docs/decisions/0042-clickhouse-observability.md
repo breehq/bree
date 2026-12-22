@@ -7,7 +7,8 @@
 - As with Datadog, nobody talks to Bree through it. It's a source of tools and of alerts.
 - **It has a remote MCP server** at `https://mcp.clickhouse.cloud/clickstack`, separate from ClickHouse Cloud's general one (`/mcp`). MCP must be turned on for the service.
   - **As a person:** OAuth with PKCE (S256) and dynamic client registration, scope `clickstack:access`. Without a service id, requests go to that person's default service.
-  - **With an API key:** HTTP Basic, a required `serviceId`, and the service's Query API endpoint turned on. **ClickHouse's docs disagree on this:** the product's MCP page documents it, while `clickhouse.com/auth.md` says this server takes OAuth only.
+  - **With an API key,** announced 2026-12-17 for agents that run unattended: HTTP Basic, a required `serviceId`, and the service's Query API endpoint turned on. It covers both offerings. (`clickhouse.com/auth.md` still says OAuth only; it's out of date.)
+  - A wrong key isn't an HTTP 401. `initialize` succeeds, and listing or calling tools then answers 200 with "Invalid API key".
   - The key's role needs **View and Manage ClickStack API,** and its IP access must be open to any address.
 - **It serves 46 tools** (seen in another MCP client signed in as a person, 2026-12-22). They include raw SQL, and tools that create, change and delete dashboards, alerts and saved searches. Some delete data sources and webhooks (`clickstack_delete_source`, `clickstack_delete_webhook`). The server marks which tools only read.
 - **Alert webhooks aren't signed.** A generic webhook has a URL, optional headers and a Handlebars body, with variables for the alert, the firing and its status.
@@ -20,7 +21,7 @@
 - **`clickhouse`** acts as each person, for front and task agents. **`clickhouse-service`** uses an API key, for work an extension started, with 0041's rule keeping them apart.
 - **Both URLs carry `?serviceId=<id>`.** Otherwise two people asking the same question could be answered from different services. A team with staging and production services registers each under its own name.
 - **The API key is stored ready to send:** the secret's value is the Base64 of `<key id>:<key secret>`, sent in `authorization` with the prefix `Basic `. 0018 supports that today.
-- **If API keys turn out not to work, `clickhouse-service` isn't registered.** An alert's investigation then starts when a person clicks a button, and acts as them. We don't put one person's login behind unattended work.
+- **A team that doesn't want a standing key** leaves `clickhouse-service` out. An alert's investigation then starts when a person clicks a button, and acts as them. We don't put one person's login behind unattended work.
 
 ### The unattended key isn't read-only, so the policy is
 - With Datadog, the credential itself can't write. Here the permission a key needs also covers managing alerts and dashboards. The Query API endpoint limits its queries, not those tools.
@@ -58,12 +59,12 @@
 3. **The investigation extension takes a second source:** a `clickhouse` connector and its body template, behind the same workflow.
 
 ## To verify in a sandbox
-1. **Whether an API key works on `/clickstack`.** Everything unattended depends on it.
-2. The narrowest role that key accepts, and whether any grants reading without managing.
+1. A real API key through Bree: listing, a search, and what the CLI shows when the key is wrong or revoked.
+2. Whether any role narrower than View and Manage ClickStack API is accepted, so the key can't write.
 3. That `serviceId` in the URL survives OAuth: the server's metadata names the resource without it.
 4. That a write through the SQL tool is refused, as a person and with a key.
 5. That the tools marked read-only are, `clickstack_backtest_anomaly_alert` among them, and which tool runs SQL.
 6. That `eventId` is unchanged across retries, and whether `resolved` has its own. Whether webhooks are retried at all.
 
 ## Sources
-Read 2026-12-22: ClickHouse's docs on [ClickHouse Observability](https://clickhouse.com/docs/clickstack/observability/overview), its [MCP server](https://clickhouse.com/docs/clickstack/observability/mcp) and [alerts](https://clickhouse.com/docs/clickstack/features/alerts); [auth.md](https://clickhouse.com/auth.md); ClickStack's [webhook template variables](https://github.com/ClickHouse/ClickStack/blob/main/docs/alert-webhook-template-variables.md); and the server's OAuth metadata.
+Read 2026-12-22: ClickHouse's docs on [ClickHouse Observability](https://clickhouse.com/docs/clickstack/observability/overview), its [MCP server](https://clickhouse.com/docs/clickstack/observability/mcp) and [alerts](https://clickhouse.com/docs/clickstack/features/alerts); its [API key announcement](https://clickhouse.com/blog/building-headless-ai-sre-agents-with-clickstack-mcp-api-keys); [auth.md](https://clickhouse.com/auth.md); ClickStack's [webhook template variables](https://github.com/ClickHouse/ClickStack/blob/main/docs/alert-webhook-template-variables.md); and the server's OAuth metadata and its answers to a made-up key.
